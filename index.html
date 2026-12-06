@@ -29,7 +29,7 @@
     <p class="subtitle" data-i18n="subtitle"></p>
     <button class="btn btn-orange btn-big" data-go="modes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg><span data-i18n="play"></span></button>
     <div class="row2">
-      <button class="btn btn-blue" data-go="help" data-i18n="howto"></button>
+      <button class="btn btn-blue" id="btn-howto" data-i18n="howto"></button>
       <button class="btn btn-blue" id="btn-fullscreen" data-i18n="fullscreen"></button>
     </div>
   </div>
@@ -117,6 +117,21 @@
       <li data-i18n="ios2"></li><li data-i18n="ios3"></li>
     </ol>
     <button class="btn btn-orange" data-go="back" data-i18n="ok"></button>
+  </div>
+</section>
+
+<section id="tuto" class="screen">
+  <svg class="tuto-arc" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="a1" d="M14 40 Q48 -5 82 45"/><path class="a3" d="M14 40 Q33 5 52 30"/></svg>
+  <div class="tuto-ball"></div><div class="tuto-splat"></div>
+  <div class="tuto-gift"><svg viewBox="0 0 64 80" aria-hidden="true"><path d="M8 26a24 18 0 0 1 48 0z" fill="#fff" stroke="#5b6b8c" stroke-width="2"/><path d="M14 26l12 24M50 26L38 50M32 26v24" stroke="#5b6b8c" stroke-width="1.5"/><rect x="18" y="48" width="28" height="26" rx="4" fill="#E5484D"/><rect x="29" y="48" width="6" height="26" fill="#FFD34D"/><rect x="18" y="57" width="28" height="6" fill="#FFD34D"/></svg></div>
+  <div class="tuto-bonus" data-i18n="g_triple"></div>
+  <button class="hide-btn tuto-hide" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span data-i18n="hide"></span></button>
+  <div class="tuto-key" aria-hidden="true"><span data-i18n="space"></span></div>
+  <div class="tuto-pointer"><svg class="hand" viewBox="0 0 64 64" aria-hidden="true"><path d="M26 6c3 0 5 2 5 5v17l2-1c3-1 5 1 5 3v1c2-1 5 0 5 3v1c2-1 5 0 5 3v11c0 9-6 15-15 15h-3c-6 0-10-3-13-8l-7-12c-1-2 0-5 3-5 2 0 3 1 4 2l4 5V11c0-3 2-5 5-5z" fill="#fff" stroke="#1B2A4A" stroke-width="3" stroke-linejoin="round"/></svg><svg class="cursor" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 4v40l10-10 7 16 7-3-7-16h14z" fill="#fff" stroke="#1B2A4A" stroke-width="3" stroke-linejoin="round"/></svg><i class="press"></i></div>
+  <div class="tuto-bubble">
+    <div class="tuto-dots"><i></i><i></i><i></i></div>
+    <p id="tuto-text"></p>
+    <div class="tuto-btns"><button class="btn btn-line" id="tuto-skip" data-i18n="skip"></button><button class="btn btn-orange" id="tuto-next" data-i18n="next"></button></div>
   </div>
 </section>
 

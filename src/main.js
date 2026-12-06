@@ -12,6 +12,7 @@ const ua = navigator.userAgent;
 const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
 const canFullscreen = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) && !isIOS;
+const isPC = matchMedia('(pointer: fine)').matches && !matchMedia('(pointer: coarse)').matches;
 const lowPower = /Android|iPhone|iPad|iPod/i.test(ua) || (navigator.hardwareConcurrency || 8) <= 4;
 
 const world = createWorld($('#scene'), lowPower);
@@ -145,7 +146,50 @@ const ICONS = {
 let hintTimer = 0, lastHud = '';
 const p2id = () => (cfg.mode === 'ai' ? SNOWMAN.id : cfg.p2);
 
+// ---------- guide animé (au premier match, et depuis « Comment jouer ») ----------
+const TUTO_DUR = [0, 3.4, 3.4, 4];
+let tutoStep = 1, tutoFrom = 'menu', tutoStart = 0, tutoPrev = 0;
+function openTuto(from) {
+  tutoFrom = from; camMode = 'game';
+  game.showcase([cfg.p1, from === 'first' ? p2id() : SNOWMAN.id]);
+  show('tuto'); setTutoStep(1);
+}
+function setTutoStep(n) {
+  tutoStep = n; tutoStart = performance.now(); tutoPrev = 0;
+  const el = $('#tuto');
+  el.className = 'screen show'; void el.offsetWidth; el.className = `screen show s${n}${isPC ? ' pc' : ''}`;
+  $('#tuto-text').innerHTML = t(n === 1 ? (isPC ? 't1pc' : 't1') : n === 2 ? (isPC ? 't2pc' : 't2') : 't3');
+  $$('.tuto-dots i').forEach((d, i) => d.classList.toggle('on', i === n - 1));
+  const last = n === 3;
+  $('#tuto-next').textContent = last ? (tutoFrom === 'first' ? t('go') : t('understood')) : t('next');
+  $('#tuto-skip').textContent = last && tutoFrom === 'menu' ? t('allRules') : t('skip');
+  $('#tuto-skip').style.visibility = last && tutoFrom === 'first' ? 'hidden' : 'visible';
+}
+function endTuto() {
+  localStorage.setItem('ppn-tuto', '1');
+  const p = game.players[0]; if (p) Object.assign(p.st, { aiming: false, hidden: false });
+  if (tutoFrom === 'first') startMatch(); else { toMenuScene(); show('menu'); }
+}
+$('#btn-howto').onclick = () => openTuto('menu');
+$('#tuto-next').onclick = () => (tutoStep < 3 ? setTutoStep(tutoStep + 1) : endTuto());
+$('#tuto-skip').onclick = () => {
+  if (tutoStep === 3 && tutoFrom === 'menu') { localStorage.setItem('ppn-tuto', '1'); toMenuScene(); prevScreen = 'menu'; show('help'); prevScreen = 'menu'; }
+  else endTuto();
+};
+// Le personnage 3D fait le même geste que la main du guide.
+function driveTuto() {
+  const p = game.players[0]; if (!p) return;
+  const ph = ((performance.now() - tutoStart) / 1000 / TUTO_DUR[tutoStep]) % 1;
+  const st = p.st;
+  if (tutoStep === 1) { st.hidden = false; st.aiming = ph > 0.16 && ph < 0.57; if (tutoPrev < 0.57 && ph >= 0.57) st.throwT = 0.25; }
+  else if (tutoStep === 2) { st.aiming = false; st.hidden = ph > 0.3 && ph < 0.76; }
+  else { st.hidden = false; st.aiming = ph > 0.12 && ph < 0.41; if (tutoPrev < 0.41 && ph >= 0.41) st.throwT = 0.25; }
+  st.throwT = Math.max(0, st.throwT - 1 / 60);
+  tutoPrev = ph;
+}
+
 function startMatch() {
+  if (!localStorage.getItem('ppn-tuto')) { openTuto('first'); return; }
   localStorage.setItem('ppn-cfg', JSON.stringify(cfg));
   paused = false; slowT = 0; celebrate = null; lastHud = '';
   game.start({ mode: cfg.mode, level: cfg.level, rounds: cfg.rounds, p1: cfg.p1, p2: p2id() });
@@ -280,6 +324,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (current === 'hud' && HIDE1(e)) game.setHidden(-1, true);
   if (current === 'hud' && e.key === 'ArrowDown' && cfg.mode === 'duo') game.setHidden(1, true);
+  if (current === 'tuto' && e.key === 'Enter') { e.preventDefault(); $('#tuto-next').click(); }
   if (e.key === 'Escape') { if (current === 'hud') openOverlay('pause'); else if (current === 'pause' || current === 'quit') resume(); }
 });
 addEventListener('keyup', (e) => {
@@ -323,6 +368,7 @@ function loop() {
   let shake = 0;
   if (!paused) shake = game.update(gdt, time) || 0;
   world.update(gdt, time);
+  if (current === 'tuto') driveTuto();
   if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) $('#hint').classList.add('gone'); }
   if (celebrate && (current === 'end' || camMode === 'end')) {
     confT -= dt;

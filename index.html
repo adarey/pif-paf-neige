@@ -6,9 +6,12 @@
 <meta name="theme-color" content="#23479A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pif Paf Neige">
 <meta name="description" content="Pif Paf Neige : la bataille de boules de neige pour petits et grands. Vise, lance, cache-toi derrière ton fort !">
 <title>Pif Paf Neige !</title>
 <link rel="icon" href="/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
@@ -18,129 +21,164 @@
 <canvas id="scene" aria-hidden="true"></canvas>
 <div id="touch"></div>
 
-<div id="loading" class="screen show"><div class="loader"><div class="ball"></div><p>On roule les boules de neige…</p></div></div>
+<div id="loading" class="screen show"><div class="loader"><div class="ball"></div><p data-i18n="loading">On roule les boules de neige…</p></div></div>
 
 <section id="menu" class="screen">
   <div class="menu-col">
     <h1 class="title">Pif Paf<br>Neige !</h1>
-    <p class="subtitle">La bataille de boules de neige</p>
-    <button class="btn btn-orange btn-big" data-go="modes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>Jouer</button>
+    <p class="subtitle" data-i18n="subtitle"></p>
+    <button class="btn btn-orange btn-big" data-go="modes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg><span data-i18n="play"></span></button>
     <div class="row2">
-      <button class="btn btn-blue" data-go="help">Comment jouer</button>
-      <button class="btn btn-blue" id="btn-fullscreen">Plein écran</button>
+      <button class="btn btn-blue" data-go="help" data-i18n="howto"></button>
+      <button class="btn btn-blue" id="btn-fullscreen" data-i18n="fullscreen"></button>
     </div>
   </div>
   <div class="menu-foot">
     <button class="icon-btn" id="btn-sound" aria-label="Sons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg></button>
     <button class="icon-btn" id="btn-music" aria-label="Musique"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path class="off" d="M3 3l18 18"/></svg></button>
+    <button class="pill pill-btn-lang" id="btn-lang"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span data-i18n="lang"></span></button>
     <span class="pill" id="record"></span>
   </div>
 </section>
 
 <section id="modes" class="screen dim">
-  <header class="bar"><button class="icon-btn" data-go="menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="h-outline">Comment veux-tu jouer ?</h2></header>
+  <header class="bar"><button class="icon-btn" data-go="menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="h-outline" data-i18n="howPlay"></h2></header>
   <div class="cards">
     <div class="card">
-      <img class="card-img" id="img-givre" alt="Bonhomme Givré">
+      <img class="card-img" id="img-givre" alt="">
       <div class="card-body">
-        <h3>Contre l'ordi</h3>
-        <p class="muted">Affronte Bonhomme Givré</p>
-        <p class="label">Difficulté</p>
+        <h3 data-i18n="vsAi"></h3>
+        <p class="muted" data-i18n="vsAiSub"></p>
+        <p class="label" data-i18n="level"></p>
         <div class="pills" id="levels">
-          <button class="pill-btn" data-level="facile">Facile</button>
-          <button class="pill-btn" data-level="moyen">Moyen</button>
-          <button class="pill-btn" data-level="costaud">Costaud</button>
+          <button class="pill-btn" data-level="facile" data-i18n="easy"></button>
+          <button class="pill-btn" data-level="moyen" data-i18n="medium"></button>
+          <button class="pill-btn" data-level="costaud" data-i18n="hard"></button>
         </div>
         <p class="muted small" id="level-hint"></p>
-        <button class="btn btn-orange" data-mode="ai">Jouer seul</button>
+        <button class="btn btn-orange" data-mode="ai" data-i18n="playSolo"></button>
       </div>
     </div>
     <div class="card">
-      <img class="card-img" id="img-duo" alt="Deux enfants">
+      <img class="card-img" id="img-duo" alt="">
       <div class="card-body">
-        <h3>À deux</h3>
-        <p class="muted">Sur le même écran</p>
-        <p class="label">Comment ça marche</p>
+        <h3 data-i18n="duo"></h3>
+        <p class="muted" data-i18n="duoSub"></p>
+        <p class="label" data-i18n="duoHow"></p>
         <div class="duo">
-          <div class="duo-1"><b>Joueur 1</b><span>Moitié gauche</span></div>
-          <div class="duo-2"><b>Joueur 2</b><span>Moitié droite</span></div>
+          <div class="duo-1"><b data-i18n="p1"></b><span data-i18n="leftHalf"></span></div>
+          <div class="duo-2"><b data-i18n="p2"></b><span data-i18n="rightHalf"></span></div>
         </div>
-        <p class="muted small">Chacun vise et lance avec son pouce.</p>
-        <button class="btn btn-blue2" data-mode="duo">Jouer à deux</button>
+        <p class="muted small" data-i18n="duoThumb"></p>
+        <button class="btn btn-blue2" data-mode="duo" data-i18n="playDuo"></button>
       </div>
     </div>
   </div>
-  <div class="rounds"><span>Nombre de manches</span><button class="round-btn" data-rounds="1">1</button><button class="round-btn" data-rounds="3">3</button><button class="round-btn" data-rounds="5">5</button></div>
+  <div class="rounds"><span data-i18n="rounds"></span><button class="round-btn" data-rounds="1">1</button><button class="round-btn" data-rounds="3">3</button><button class="round-btn" data-rounds="5">5</button></div>
 </section>
 
 <section id="select" class="screen dim">
-  <header class="bar"><button class="icon-btn" data-go="modes" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="h-outline" id="select-title">Choisis ton personnage</h2></header>
-  <div class="grid" id="kid-grid"></div>
+  <header class="bar"><button class="icon-btn" data-go="modes" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="h-outline" id="select-title"></h2></header>
+  <div class="select-body">
+    <div class="hero-card">
+      <img id="hero-img" alt="">
+      <div class="hero-info">
+        <h3 id="hero-name"></h3>
+        <div id="hero-traits"></div>
+        <button class="btn btn-orange" id="btn-pick" data-i18n="go"></button>
+      </div>
+    </div>
+    <div class="roster">
+      <p class="label light" data-i18n="kids"></p>
+      <div class="roster-grid" id="grid-kids"></div>
+      <p class="label light" data-i18n="xmas"></p>
+      <div class="roster-grid" id="grid-xmas"></div>
+    </div>
+  </div>
 </section>
 
 <section id="help" class="screen dim">
   <div class="sheet">
-    <h2>Comment jouer ?</h2>
+    <h2 data-i18n="helpTitle"></h2>
     <ol class="steps">
-      <li><b>Vise</b> : pose ton doigt sur l'écran et tire-le en arrière, comme un lance-pierre. Les petits points montrent où ira la boule.</li>
-      <li><b>Lance</b> : lâche ton doigt. Plus tu tires loin, plus la boule va fort.</li>
-      <li><b>Cache-toi</b> : reste appuyé sur « Se cacher ». Derrière ton fort, rien ne peut te toucher et tu refais des boules (5 au maximum).</li>
-      <li><b>Gagne</b> : chacun a 3 cœurs. Touche ton adversaire 3 fois pour gagner la manche. Attention au vent !</li>
+      <li data-i18n="help1"></li><li data-i18n="help2"></li><li data-i18n="help3"></li><li data-i18n="help4"></li><li data-i18n="help5"></li><li data-i18n="help6"></li><li data-i18n="help7"></li>
     </ol>
-    <p class="muted small">Sur ordinateur : vise avec la souris. Se cacher : touche S (joueur 1) ou flèche du bas (joueur 2). Pause : Échap.</p>
-    <button class="btn btn-orange" data-go="back">J'ai compris !</button>
+    <p class="muted small" data-i18n="helpKeys"></p>
+    <button class="btn btn-orange" data-go="back" data-i18n="understood"></button>
+  </div>
+</section>
+
+<section id="ios" class="screen dim">
+  <div class="sheet">
+    <h2 data-i18n="iosTitle"></h2>
+    <p class="muted" data-i18n="iosText"></p>
+    <ol class="steps">
+      <li><span data-i18n="ios1"></span> <svg class="share" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg></li>
+      <li data-i18n="ios2"></li><li data-i18n="ios3"></li>
+    </ol>
+    <button class="btn btn-orange" data-go="back" data-i18n="ok"></button>
   </div>
 </section>
 
 <section id="hud" class="screen">
   <div class="hud-top">
-    <div class="pcard" id="p1card"><img class="avatar" alt=""><div><b class="pname"></b><div class="hearts"></div></div><span class="wins"></span></div>
+    <div class="pcard" id="p1card"><img class="avatar" alt=""><div><b class="pname"></b><div class="hearts"></div></div><span class="wins"></span><div class="pbonus"></div><div class="pop"></div></div>
     <div class="center">
       <div class="clock"><span id="round-label"></span><b id="clock"></b></div>
       <div class="wind" id="wind"></div>
     </div>
     <div class="pright">
-      <div class="pcard right" id="p2card"><span class="wins"></span><div><b class="pname"></b><div class="hearts"></div></div><img class="avatar" alt=""></div>
-      <button class="icon-btn" id="btn-pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
+      <div class="pcard right" id="p2card"><span class="wins"></span><div><b class="pname"></b><div class="hearts"></div></div><img class="avatar" alt=""><div class="pbonus"></div><div class="pop"></div></div>
+      <button class="icon-btn" id="btn-pause" data-i18n-label="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
+      <button class="icon-btn quit" id="btn-quit-x" data-i18n-label="quit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
   </div>
-  <div class="hint" id="hint">Tire ton doigt en arrière pour viser, lâche pour lancer !</div>
+  <div class="hint" id="hint"></div>
   <div class="hud-bottom left" id="ctrl1">
-    <button class="hide-btn" data-side="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Se cacher</button>
-    <div class="ammo-panel"><span class="label">Boules</span><div class="ammo"></div><span class="label">Force</span><div class="power"><i></i></div></div>
+    <button class="hide-btn" data-side="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span data-i18n="hide"></span></button>
+    <div class="ammo-panel"><span class="label" data-i18n="balls"></span><div class="ammo"></div><span class="label" data-i18n="force"></span><div class="power"><i></i></div></div>
   </div>
   <div class="hud-bottom right" id="ctrl2">
-    <div class="ammo-panel"><span class="label">Boules</span><div class="ammo"></div><span class="label">Force</span><div class="power"><i></i></div></div>
-    <button class="hide-btn" data-side="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Se cacher</button>
+    <div class="ammo-panel"><span class="label" data-i18n="balls"></span><div class="ammo"></div><span class="label" data-i18n="force"></span><div class="power"><i></i></div></div>
+    <button class="hide-btn" data-side="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span data-i18n="hide"></span></button>
   </div>
   <div class="banner" id="banner"></div>
 </section>
 
 <section id="pause" class="screen dim">
   <div class="sheet small-sheet">
-    <h2>Pause</h2>
-    <button class="btn btn-orange" id="btn-resume">Reprendre</button>
-    <button class="btn btn-line" id="btn-restart">Recommencer</button>
-    <button class="btn btn-line" id="btn-quit">Menu principal</button>
+    <h2 data-i18n="pause"></h2>
+    <button class="btn btn-orange" id="btn-resume" data-i18n="resume"></button>
+    <button class="btn btn-line" id="btn-restart" data-i18n="restart"></button>
+    <button class="btn btn-line" id="btn-quit" data-i18n="quit"></button>
+  </div>
+</section>
+
+<section id="quit" class="screen dim">
+  <div class="sheet small-sheet">
+    <h2 data-i18n="quitQ"></h2>
+    <p class="muted" data-i18n="quitSub"></p>
+    <button class="btn btn-orange" id="btn-quit-no" data-i18n="noStay"></button>
+    <button class="btn btn-line" id="btn-quit-yes" data-i18n="yesQuit"></button>
   </div>
 </section>
 
 <section id="end" class="screen">
   <div class="end-card">
-    <div class="ribbon" id="end-ribbon">Victoire !</div>
+    <div class="ribbon" id="end-ribbon"></div>
     <h2 id="end-title"></h2>
     <div class="score"><img id="end-a1" alt=""><b id="end-score"></b><img id="end-a2" alt=""></div>
     <p class="muted" id="end-sub"></p>
     <div class="stats" id="end-stats"></div>
     <div class="end-btns">
-      <button class="btn btn-orange" id="btn-again">Rejouer</button>
-      <button class="btn btn-line" data-go="modes">Changer de mode</button>
-      <button class="icon-btn dark" data-go="menu" aria-label="Menu principal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg></button>
+      <button class="btn btn-orange" id="btn-again" data-i18n="again"></button>
+      <button class="btn btn-line" data-go="modes" data-i18n="changeMode"></button>
+      <button class="icon-btn dark" data-go="menu" data-i18n-label="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg></button>
     </div>
   </div>
 </section>
 
-<div id="rotate" aria-live="polite"><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M3 9a9 9 0 0 1 4-5M21 15a9 9 0 0 1-4 5"/></svg><p>Tourne ton téléphone<br>pour jouer !</p></div></div>
+<div id="rotate" aria-live="polite"><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M3 9a9 9 0 0 1 4-5M21 15a9 9 0 0 1-4 5"/></svg><p data-i18n="rotate"></p></div></div>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

@@ -1,20 +1,28 @@
 // Point d'entrée : écrans, commandes, caméra et boucle de jeu.
 import * as THREE from 'three';
 import { createWorld } from './world.js';
-import { createGame, LEVELS } from './game.js';
-import { KIDS, SNOWMAN, buildCharacter, charInfo } from './characters.js';
+import { createGame } from './game.js';
+import { KIDS, XMAS, SNOWMAN, ALL_IDS, TRAITS, buildCharacter, charInfo } from './characters.js';
 import { play, unlockAudio, audio, setSound, setMusic } from './audio.js';
+import { t, lang, setLang, applyI18n } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
-const lowPower = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 4;
+const ua = navigator.userAgent;
+const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+const canFullscreen = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) && !isIOS;
+const lowPower = /Android|iPhone|iPad|iPod/i.test(ua) || (navigator.hardwareConcurrency || 8) <= 4;
 
 const world = createWorld($('#scene'), lowPower);
 const saved = JSON.parse(localStorage.getItem('ppn-cfg') || '{}');
-const cfg = { mode: 'ai', level: saved.level || 'facile', rounds: saved.rounds || 3, p1: saved.p1 || 'lina', p2: saved.p2 || 'amara' };
+const validId = (id, def) => (ALL_IDS.includes(id) ? id : def);
+const cfg = { mode: 'ai', level: saved.level || 'facile', rounds: saved.rounds || 3, p1: validId(saved.p1, 'lina'), p2: validId(saved.p2, 'amara') };
 const record = JSON.parse(localStorage.getItem('ppn-record') || '{"wins":0}');
-let current = 'loading', prevScreen = 'menu', camMode = 'menu', focus = null;
+let current = 'loading', prevScreen = 'menu', camMode = 'menu', focus = null, paused = false;
+let slowT = 0, slowFocus = null, celebrate = null, confT = 0;
 const portraits = {};
+const name = (id) => charInfo(id, lang).name;
 
 // ---------- portraits (rendus une fois au démarrage) ----------
 function renderPortraits() {
@@ -25,18 +33,22 @@ function renderPortraits() {
   const sun = new THREE.DirectionalLight('#ffbf80', 3); sun.position.set(-8, 7, 10); sc.add(sun);
   const rim = new THREE.DirectionalLight('#a9c6ff', 2.2); rim.position.set(7, 6, -9); sc.add(rim);
   const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 100);
-  for (const id of [...KIDS.map((k) => k.id), SNOWMAN.id]) {
+  const box = new THREE.Box3(), size = new THREE.Vector3(), mid = new THREE.Vector3();
+  for (const id of [...ALL_IDS, SNOWMAN.id]) {
     const c = buildCharacter(id); sc.add(c);
-    const snow = id === SNOWMAN.id, hy = snow ? 2.75 : 2.05;
-    c.rotation.y = 0.25;
+    c.rotation.y = 0.25; c.updateMatrixWorld(true);
+    const hy = c.userData.headY;
     // tête
-    r.setSize(200, 200); cam.aspect = 1; cam.fov = 22; cam.updateProjectionMatrix();
-    cam.position.set(0, hy, 5.2); cam.lookAt(0, hy - 0.05, 0);
+    r.setSize(160, 160); cam.aspect = 1; cam.fov = 22; cam.updateProjectionMatrix();
+    cam.position.set(0, hy + 0.05, 5.2); cam.lookAt(0, hy, 0);
     r.render(sc, cam); const head = r.domElement.toDataURL('image/png');
-    // en pied
-    r.setSize(240, 300); cam.aspect = 240 / 300; cam.fov = 27; cam.updateProjectionMatrix();
-    const top = snow ? 3.4 : 3.0;
-    cam.position.set(0, top * 0.52, 6.4); cam.lookAt(0, top * 0.5, 0);
+    // en pied, cadré sur la boîte englobante
+    box.setFromObject(c); box.getSize(size); box.getCenter(mid);
+    const w = 240, h = 300; r.setSize(w, h); cam.aspect = w / h; cam.fov = 27; cam.updateProjectionMatrix();
+    const fitH = size.y * 1.08 / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
+    const fitW = Math.max(size.x, size.z * 0.6) * 1.08 / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect);
+    const d = Math.max(fitH, fitW) + size.z / 2;
+    cam.position.set(mid.x, mid.y + size.y * 0.04, mid.z + d); cam.lookAt(mid.x, mid.y, mid.z);
     r.render(sc, cam); const full = r.domElement.toDataURL('image/png');
     portraits[id] = { head, full };
     sc.remove(c);
@@ -45,20 +57,21 @@ function renderPortraits() {
 }
 
 // ---------- écrans ----------
-function show(name) {
-  if (name === 'back') name = prevScreen;
-  else if (name === 'help' || name === 'pause') prevScreen = current;
-  current = name;
-  for (const s of $$('.screen')) s.classList.toggle('show', s.id === name || (name === 'pause' && s.id === 'hud'));
-  document.body.classList.toggle('playing', name === 'hud');
-  if (['menu', 'modes', 'select', 'help'].includes(name) && camMode !== 'menu') toMenuScene();
+const OVERLAYS = ['pause', 'quit'];
+function show(scr) {
+  if (scr === 'back') scr = prevScreen;
+  else if (scr === 'help' || scr === 'ios') prevScreen = current;
+  current = scr;
+  for (const s of $$('.screen')) s.classList.toggle('show', s.id === scr || (OVERLAYS.includes(scr) && s.id === 'hud'));
+  document.body.classList.toggle('playing', scr === 'hud');
+  if (['menu', 'modes', 'select', 'help', 'ios'].includes(scr) && camMode !== 'menu' && game.state !== 'play' && game.state !== 'paused') toMenuScene();
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   unlockAudio(); play('click');
-  if (b.dataset.go) { if (b.dataset.go === 'menu' || b.dataset.go === 'modes') game.stop(), toMenuScene(); show(b.dataset.go === 'help' ? 'help' : b.dataset.go); }
+  const go = b.dataset.go;
+  if (go) { if (go === 'menu' || go === 'modes') { paused = false; celebrate = null; game.stop(); toMenuScene(); } show(go); }
 });
-
 function toMenuScene() { game.showcase([cfg.p1, SNOWMAN.id]); camMode = 'menu'; }
 
 // boutons du menu
@@ -66,116 +79,176 @@ const sndBtn = $('#btn-sound'), musBtn = $('#btn-music');
 const refreshAudioBtns = () => { sndBtn.classList.toggle('muted', !audio.sound); musBtn.classList.toggle('muted', !audio.music); };
 sndBtn.onclick = () => { setSound(!audio.sound); refreshAudioBtns(); };
 musBtn.onclick = () => { setMusic(!audio.music); refreshAudioBtns(); };
-$('#btn-fullscreen').onclick = () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : (d.requestFullscreen || d.webkitRequestFullscreen)?.call(d))?.catch?.(() => {}); try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch (e) { /* rien */ } };
-const hints = { facile: 'Il vise doucement : parfait pour les petits.', moyen: 'Il vise bien et se cache parfois.', costaud: 'Rapide, précis, il esquive. Bonne chance !' };
+const fsBtn = $('#btn-fullscreen');
+if (standalone) fsBtn.style.display = 'none';
+else if (!canFullscreen) fsBtn.dataset.i18n = 'install';
+fsBtn.onclick = () => {
+  if (!canFullscreen) { show('ios'); return; }
+  const d = document.documentElement;
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  try { const p = fsEl ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (d.requestFullscreen || d.webkitRequestFullscreen).call(d, { navigationUI: 'hide' }); p?.catch?.(() => show('ios')); } catch (e) { show('ios'); }
+  try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch (e) { /* rien */ }
+};
+$('#btn-lang').onclick = () => { setLang(lang === 'fr' ? 'en' : 'fr'); refreshTexts(); };
+
 function refreshModes() {
   for (const b of $$('[data-level]')) b.classList.toggle('on', b.dataset.level === cfg.level);
   for (const b of $$('[data-rounds]')) b.classList.toggle('on', +b.dataset.rounds === cfg.rounds);
-  $('#level-hint').textContent = hints[cfg.level];
+  $('#level-hint').textContent = t('hint_' + cfg.level);
   localStorage.setItem('ppn-cfg', JSON.stringify(cfg));
 }
 for (const b of $$('[data-level]')) b.onclick = () => { cfg.level = b.dataset.level; refreshModes(); };
 for (const b of $$('[data-rounds]')) b.onclick = () => { cfg.rounds = +b.dataset.rounds; refreshModes(); };
-for (const b of $$('[data-mode]')) b.onclick = () => { cfg.mode = b.dataset.mode; pickStep = 1; buildGrid(); show('select'); };
+for (const b of $$('[data-mode]')) b.onclick = () => { cfg.mode = b.dataset.mode; pickStep = 1; selected = cfg.p1; buildRoster(); show('select'); };
 
-// choix du personnage
-let pickStep = 1;
-function buildGrid() {
-  const grid = $('#kid-grid'); grid.innerHTML = '';
-  $('#select-title').textContent = cfg.mode === 'duo' ? `Joueur ${pickStep}, choisis ton personnage` : 'Choisis ton personnage';
-  for (const k of KIDS) {
-    const b = document.createElement('button'); b.className = 'kid';
-    const taken = cfg.mode === 'duo' && pickStep === 2 && k.id === cfg.p1;
-    if (taken) b.classList.add('taken');
-    b.innerHTML = `<span class="tag">Joueur 1</span><img alt="" src="${portraits[k.id].full}"><b>${k.name}</b>`;
-    b.style.borderColor = '#fff';
-    b.onclick = () => {
-      if (taken) return;
-      if (pickStep === 1) {
-        cfg.p1 = k.id;
-        if (cfg.mode === 'duo') { pickStep = 2; if (cfg.p2 === cfg.p1) cfg.p2 = KIDS.find((x) => x.id !== cfg.p1).id; buildGrid(); return; }
-        cfg.p2 = SNOWMAN.id;
-      } else cfg.p2 = k.id;
-      startMatch();
-    };
-    grid.appendChild(b);
+// ---------- choix du personnage ----------
+let pickStep = 1, selected = cfg.p1;
+const STAR = '<span class="star"><svg viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z"/></svg></span>';
+function buildRoster() {
+  $('#select-title').textContent = cfg.mode === 'duo' ? t('pickP', pickStep) : t('pick');
+  for (const [grid, list, star] of [[$('#grid-kids'), KIDS, false], [$('#grid-xmas'), XMAS, true]]) {
+    grid.innerHTML = '';
+    for (const k of list) {
+      const b = document.createElement('button'); b.className = 'chip'; b.dataset.id = k.id;
+      const taken = cfg.mode === 'duo' && pickStep === 2 && k.id === cfg.p1;
+      b.classList.toggle('taken', taken); b.classList.toggle('on', k.id === selected);
+      b.innerHTML = `${star ? STAR : ''}<img alt="" src="${portraits[k.id].head}"><span>${name(k.id)}</span>`;
+      b.onclick = () => { if (taken) return; selected = k.id; buildRoster(); };
+      grid.appendChild(b);
+    }
   }
+  const info = charInfo(selected, lang), tr = TRAITS[selected];
+  $('#hero-img').src = portraits[selected].full;
+  $('#hero-name').textContent = info.name;
+  $('.hero-card').style.setProperty('--team', info.team);
+  $('#hero-traits').innerHTML = tr
+    ? `<div class="pw"><b>${t('power')} :</b> ${tr.power[lang]}</div><div class="wk"><b>${t('weak')} :</b> ${tr.weak[lang]}</div>`
+    : `<div>${t('balanced')}</div>`;
 }
+$('#btn-pick').onclick = () => {
+  if (pickStep === 1) {
+    cfg.p1 = selected;
+    if (cfg.mode === 'duo') { pickStep = 2; selected = cfg.p2 !== cfg.p1 ? cfg.p2 : ALL_IDS.find((x) => x !== cfg.p1); buildRoster(); return; }
+  } else cfg.p2 = selected;
+  startMatch();
+};
 
 // ---------- partie ----------
 const heart = (full, color) => `<svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-9.5-9A5 5 0 0 1 12 6a5 5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z" fill="${full ? color : 'none'}" stroke="${full ? 'rgba(0,0,0,.25)' : '#B7C4DE'}" stroke-width="${full ? 1.2 : 2.2}"/></svg>`;
+const shieldIcon = '<svg class="shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>';
+const ICONS = {
+  triple: '<svg viewBox="0 0 24 24"><circle cx="6" cy="14" r="4"/><circle cx="12" cy="8" r="4"/><circle cx="18" cy="14" r="4"/></svg>',
+  ice: '<svg viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 3 3-3M9 20l3-3 3 3"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-9.5-9A5 5 0 0 1 12 6a5 5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z"/></svg>',
+  combo: '<svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
+};
 let hintTimer = 0, lastHud = '';
+const p2id = () => (cfg.mode === 'ai' ? SNOWMAN.id : cfg.p2);
 
 function startMatch() {
-  localStorage.setItem('ppn-cfg', JSON.stringify({ ...cfg, p2: cfg.mode === 'duo' ? cfg.p2 : saved.p2 }));
-  game.start({ mode: cfg.mode, level: cfg.level, rounds: cfg.rounds, p1: cfg.p1, p2: cfg.mode === 'ai' ? SNOWMAN.id : cfg.p2 });
+  localStorage.setItem('ppn-cfg', JSON.stringify(cfg));
+  paused = false; slowT = 0; celebrate = null; lastHud = '';
+  game.start({ mode: cfg.mode, level: cfg.level, rounds: cfg.rounds, p1: cfg.p1, p2: p2id() });
   camMode = 'game';
-  for (const [sel, id] of [['#p1card', cfg.p1], ['#p2card', cfg.mode === 'ai' ? SNOWMAN.id : cfg.p2]]) {
-    const card = $(sel), info = charInfo(id);
+  for (const [sel, id] of [['#p1card', cfg.p1], ['#p2card', p2id()]]) {
+    const card = $(sel), info = charInfo(id, lang);
     card.querySelector('.avatar').src = portraits[id].head;
     card.querySelector('.pname').textContent = info.name;
     card.style.setProperty('--team', info.team);
+    card.querySelector('.pop').classList.remove('show');
   }
   $('#ctrl2').style.display = cfg.mode === 'duo' ? 'flex' : 'none';
   $('#hint').classList.remove('gone'); hintTimer = 6;
-  $('#hint').textContent = cfg.mode === 'duo' ? 'Chacun sa moitié d\'écran : tire ton doigt en arrière pour viser, lâche pour lancer !' : 'Tire ton doigt en arrière pour viser, lâche pour lancer !';
+  $('#hint').textContent = cfg.mode === 'duo' ? t('hintDuo') : t('hint');
   show('hud');
 }
-$('#btn-pause').onclick = () => { if (game.state === 'play' || game.state === 'countdown') { game.setPaused(true); paused = true; show('pause'); } };
-$('#btn-resume').onclick = () => { paused = false; game.setPaused(false); show('hud'); };
-$('#btn-restart').onclick = () => { paused = false; startMatch(); };
-$('#btn-quit').onclick = () => { paused = false; game.stop(); toMenuScene(); show('menu'); };
+function openOverlay(o) {
+  if (game.state === 'play' || game.state === 'countdown' || game.state === 'paused') { game.setPaused(true); paused = true; }
+  show(o);
+}
+function resume() { paused = false; game.setPaused(false); show('hud'); }
+function quitToMenu() { paused = false; slowT = 0; game.stop(); toMenuScene(); show('menu'); }
+$('#btn-pause').onclick = () => openOverlay('pause');
+$('#btn-quit-x').onclick = () => openOverlay('quit');
+$('#btn-resume').onclick = resume;
+$('#btn-restart').onclick = () => startMatch();
+$('#btn-quit').onclick = () => show('quit');
+$('#btn-quit-no').onclick = resume;
+$('#btn-quit-yes').onclick = quitToMenu;
 $('#btn-again').onclick = () => startMatch();
-let paused = false;
 
 function banner(html, ms) {
   const b = $('#banner'); b.innerHTML = html; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
   clearTimeout(banner.t); if (ms) banner.t = setTimeout(() => b.classList.remove('show'), ms);
 }
+function pop(p, html, kind) {
+  const el = $(p.side < 0 ? '#p1card .pop' : '#p2card .pop');
+  el.className = 'pop ' + (kind || ''); el.innerHTML = html; void el.offsetWidth; el.classList.add('show');
+  clearTimeout(el.t); el.t = setTimeout(() => el.classList.remove('show'), 1900);
+}
 
 const game = window.__game = createGame(world, {
+  lang: () => lang,
   sound: play,
-  round(n, wind) { banner(`Manche ${n}`, 1100); },
+  round(n) { banner(t('round', n), 1100); },
   countdown(txt) { if (txt) { if (txt !== banner.last) banner(txt, 0); } else $('#banner').classList.remove('show'); banner.last = txt; },
-  sudden() { banner('Mort subite !<small>Le prochain touché gagne</small>', 1800); },
-  roundEnd(w) { banner(w ? `Manche pour ${w.info.name} !` : 'Égalité !', 2000); },
+  sudden() { banner(`${t('sudden')} !<small>${t('suddenSub')}</small>`, 1800); },
+  shield(p) { pop(p, `${shieldIcon} ${t('shieldUp')}`, 'gold'); },
+  gift(p, type) { pop(p, `${ICONS[type]} ${t('g_' + type)}`, type); },
+  combo(p, n, reward) { pop(p, `${ICONS.combo} ${t('combo', n)}<small>${t('r_' + reward)}</small>`, 'combo'); },
+  freeze(p) { pop(p, `${ICONS.ice} ${t('frozen')}`, 'ice'); },
+  slowmo(p) { if (slowT <= 0) { slowT = 1.5; slowFocus = p.obj.position.clone(); play('slowmo'); } },
+  winningHit(p, pos) { slowFocus = pos.clone(); slowT = Math.max(slowT, 0.9); },
+  roundEnd(w) { banner(w ? t('roundFor', w.info.name) : t('tie'), 2000); },
   matchEnd(w, players, wins) {
     $('#banner').classList.remove('show');
-    focus = w; camMode = 'end';
+    focus = w; camMode = 'end'; slowT = 0;
     const human = players[0], solo = cfg.mode === 'ai', lost = solo && w.isAI;
-    $('#end-ribbon').textContent = lost ? 'Presque !' : 'Victoire !';
-    $('#end-title').textContent = lost ? 'Bonhomme Givré gagne… cette fois !' : `${w.info.name} gagne la bataille !`;
+    celebrate = lost ? null : w;
+    $('#end-ribbon').textContent = lost ? t('almost') : t('victory');
+    $('#end-title').textContent = lost ? t('aiWins') : t('wins', w.info.name);
     $('#end-a1').src = portraits[players[0].id].head; $('#end-a2').src = portraits[players[1].id].head;
     $('#end-score').textContent = `${wins[0]} – ${wins[1]}`;
     const who = solo ? human : w;
-    $('#end-sub').textContent = solo ? (lost ? 'Retente ta chance, tu vas y arriver !' : `Bravo ! Niveau ${cfg.level}.`) : `Les chiffres de ${w.info.name} :`;
-    $('#end-stats').innerHTML = `<div><b>${who.stats.thrown}</b><span>boules lancées</span></div><div><b>${who.stats.hits}</b><span>touchés</span></div><div><b>${who.stats.dodges}</b><span>esquives</span></div>`;
+    const lvl = { facile: t('easy'), moyen: t('medium'), costaud: t('hard') }[cfg.level];
+    $('#end-sub').textContent = solo ? (lost ? t('tryAgain') : t('bravo', lvl)) : t('statsOf', w.info.name);
+    $('#end-stats').innerHTML = [[who.stats.thrown, t('thrown')], [who.stats.hits, t('hits')], [who.stats.dodges, t('dodges')], [who.stats.bestCombo, t('bestCombo')]]
+      .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
     if (solo && !lost) { record.wins++; localStorage.setItem('ppn-record', JSON.stringify(record)); refreshRecord(); }
     setTimeout(() => show('end'), 900);
   },
   hud(h) {
     const [a, b] = h.players;
-    const key = [a.st.lives, b.st.lives, a.st.ammo, b.st.ammo, h.wins.join(), Math.ceil(h.timer), h.round, h.sudden, a.st.hidden, b.st.hidden, a.aim?.power?.toFixed(2), b.aim?.power?.toFixed(2)].join('|');
+    const key = [a.st.lives, b.st.lives, a.st.shield, b.st.shield, a.st.ammo, b.st.ammo, a.st.bonus, b.st.bonus, a.st.frozen > 0, b.st.frozen > 0, h.wins.join(), Math.ceil(h.timer), h.round, h.sudden, a.st.hidden, b.st.hidden, a.aim?.power?.toFixed(2), b.aim?.power?.toFixed(2), lang].join('|');
     if (key === lastHud) return; lastHud = key;
     const need = Math.ceil(h.rounds / 2);
     for (const [card, p, w] of [[$('#p1card'), a, h.wins[0]], [$('#p2card'), b, h.wins[1]]]) {
-      card.querySelector('.hearts').innerHTML = [0, 1, 2].map((i) => heart(i < p.st.lives, p.info.team)).join('');
+      const max = Math.max(p.tr.lives, p.st.lives);
+      card.querySelector('.hearts').innerHTML = Array.from({ length: max }, (_, i) => heart(i < p.st.lives, p.info.team)).join('') + shieldIcon.repeat(Math.max(0, p.st.shield));
       card.querySelector('.wins').textContent = w;
+      const bon = card.querySelector('.pbonus');
+      const txt = p.st.frozen > 0 ? `${ICONS.ice} ${t('frozen')}` : p.st.bonus ? `${ICONS[p.st.bonus]} ${t('next_' + p.st.bonus)}` : '';
+      bon.innerHTML = txt; bon.className = 'pbonus' + (txt ? ' show ' + (p.st.frozen > 0 ? 'ice' : p.st.bonus) : '');
     }
-    $('#round-label').textContent = `Manche ${h.round} · ${need} pour gagner`;
+    $('#round-label').textContent = t('roundOf', h.round, need);
     const clock = $('.clock'); clock.classList.toggle('sudden', h.sudden);
-    $('#clock').textContent = h.sudden ? 'Mort subite' : `${Math.floor(Math.ceil(h.timer) / 60)}:${String(Math.ceil(h.timer) % 60).padStart(2, '0')}`;
-    const ws = Math.abs(h.wind), dir = h.wind > 0 ? 'vers la droite' : 'vers la gauche';
-    $('#wind').textContent = ws < 0.25 ? 'Pas de vent' : `Vent ${ws < 0.7 ? 'léger' : ws < 1.1 ? 'moyen' : 'fort'} ${dir} ${h.wind > 0 ? '→' : '←'}`;
+    $('#clock').textContent = h.sudden ? t('sudden') : `${Math.floor(Math.ceil(h.timer) / 60)}:${String(Math.ceil(h.timer) % 60).padStart(2, '0')}`;
+    const ws = Math.abs(h.wind);
+    $('#wind').textContent = ws < 0.25 ? t('noWind') : t('wind', t(ws < 0.7 ? 'light' : ws < 1.1 ? 'mid' : 'strong'), t(h.wind > 0 ? 'toRight' : 'toLeft'));
     for (const [ctrl, p] of [[$('#ctrl1'), a], [$('#ctrl2'), b]]) {
-      ctrl.querySelector('.ammo').innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < p.st.ammo ? 'full' : ''}"></i>`).join('');
+      ctrl.querySelector('.ammo').innerHTML = Array.from({ length: p.tr.maxAmmo }, (_, i) => `<i class="${i < p.st.ammo ? 'full' : ''}${p.st.bonus === 'ice' && i === p.st.ammo - 1 ? ' ice' : ''}"></i>`).join('');
       ctrl.querySelector('.power i').style.width = `${Math.round((p.aim?.power ?? 0) * 100)}%`;
       ctrl.querySelector('.hide-btn').classList.toggle('on', p.st.hidden);
+      ctrl.querySelector('.hide-btn').classList.toggle('frozen', p.st.frozen > 0);
     }
   },
 });
 
-function refreshRecord() { $('#record').textContent = record.wins ? `${record.wins} victoire${record.wins > 1 ? 's' : ''} contre l'ordi` : 'Prêt pour la bataille ?'; }
+function refreshRecord() { $('#record').textContent = record.wins ? t('winsAi', record.wins) : t('ready'); }
+function refreshTexts() {
+  applyI18n(); refreshModes(); refreshRecord(); lastHud = '';
+  if (current === 'select') buildRoster();
+}
 
 // ---------- commandes tactiles / souris ----------
 const touches = new Map();
@@ -183,16 +256,16 @@ const touch = $('#touch');
 touch.addEventListener('pointerdown', (e) => {
   unlockAudio();
   const side = cfg.mode === 'duo' ? (e.clientX < innerWidth / 2 ? -1 : 1) : -1;
-  if ([...touches.values()].some((t) => t.side === side)) return;
+  if ([...touches.values()].some((tt) => tt.side === side)) return;
   if (!game.aimStart(side)) return;
   touches.set(e.pointerId, { side, x: e.clientX, y: e.clientY });
   touch.setPointerCapture?.(e.pointerId);
   if (hintTimer > 0) hintTimer = Math.min(hintTimer, 1.5);
 });
-touch.addEventListener('pointermove', (e) => { const t = touches.get(e.pointerId); if (t) game.aimMove(t.side, e.clientX - t.x, e.clientY - t.y, 30 / innerHeight); });
-const endTouch = (e) => { const t = touches.get(e.pointerId); if (t) { touches.delete(e.pointerId); game.aimEnd(t.side); } };
+touch.addEventListener('pointermove', (e) => { const tt = touches.get(e.pointerId); if (tt) game.aimMove(tt.side, e.clientX - tt.x, e.clientY - tt.y, 30 / innerHeight); });
+const endTouch = (e) => { const tt = touches.get(e.pointerId); if (tt) { touches.delete(e.pointerId); game.aimEnd(tt.side); } };
 touch.addEventListener('pointerup', endTouch);
-touch.addEventListener('pointercancel', (e) => { const t = touches.get(e.pointerId); if (t) { touches.delete(e.pointerId); game.aimCancel(t.side); } });
+touch.addEventListener('pointercancel', (e) => { const tt = touches.get(e.pointerId); if (tt) { touches.delete(e.pointerId); game.aimCancel(tt.side); } });
 for (const b of $$('.hide-btn')) {
   const side = +b.dataset.side;
   const on = (e) => { e.preventDefault(); unlockAudio(); game.setHidden(side, true); };
@@ -200,23 +273,32 @@ for (const b of $$('.hide-btn')) {
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
   b.addEventListener('contextmenu', (e) => e.preventDefault());
 }
+// Clavier : Espace ou S = se cacher (joueur 1), flèche du bas = se cacher (joueur 2), Échap = pause.
+const HIDE1 = (e) => e.code === 'Space' || e.key === 's' || e.key === 'S';
 addEventListener('keydown', (e) => {
+  if (current === 'hud' && (HIDE1(e) || e.key === 'ArrowDown')) e.preventDefault(); // l'espace ne doit pas cliquer un bouton
   if (e.repeat) return;
-  if (current === 'hud' && (e.key === 's' || e.key === 'S' || (cfg.mode === 'ai' && e.key === ' '))) game.setHidden(-1, true);
+  if (current === 'hud' && HIDE1(e)) game.setHidden(-1, true);
   if (current === 'hud' && e.key === 'ArrowDown' && cfg.mode === 'duo') game.setHidden(1, true);
-  if (e.key === 'Escape') { if (current === 'hud') $('#btn-pause').click(); else if (current === 'pause') $('#btn-resume').click(); }
+  if (e.key === 'Escape') { if (current === 'hud') openOverlay('pause'); else if (current === 'pause' || current === 'quit') resume(); }
 });
 addEventListener('keyup', (e) => {
-  if (e.key === 's' || e.key === 'S' || e.key === ' ') game.setHidden(-1, false);
+  if (current === 'hud' && HIDE1(e)) e.preventDefault();
+  if (HIDE1(e)) game.setHidden(-1, false);
   if (e.key === 'ArrowDown') game.setHidden(1, false);
 });
-addEventListener('blur', () => { if (current === 'hud' && game.state === 'play') $('#btn-pause').click(); });
+const autoPause = () => { if (current === 'hud' && (game.state === 'play' || game.state === 'countdown')) openOverlay('pause'); };
+addEventListener('blur', autoPause);
+document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
 
 // ---------- caméra ----------
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), curPos = new THREE.Vector3(0, 3, 14), curLook = new THREE.Vector3(0, 2, 0);
-function cameraTarget(t) {
+let curFov = 34;
+function cameraTarget(time) {
   const cam = world.camera, aspect = cam.aspect, halfW = 7.6;
-  if (camMode === 'game') {
+  if (slowT > 0 && slowFocus && camMode === 'game') {
+    cam.fov = 28; camPos.set(slowFocus.x * 0.75, 2.6, 8.5); camLook.set(slowFocus.x * 0.9, 2.1, 0);
+  } else if (camMode === 'game') {
     const fov = 34, d = Math.max(10.5, halfW / (Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect));
     cam.fov = fov; camPos.set(0, 2.2 + d * 0.02, d); camLook.set(0, 2.0, 0);
   } else if (camMode === 'end' && focus) {
@@ -224,7 +306,7 @@ function cameraTarget(t) {
     camPos.set(x + 2.6, 2.5, 7.2); camLook.set(x + 2.6, 1.9, 0);
   } else {
     cam.fov = 32;
-    camPos.set(-1.4 + Math.sin(t * 0.15) * 0.5, 2.7, 9.5); camLook.set(-8.2, 2.1, -1.5);
+    camPos.set(-1.4 + Math.sin(time * 0.15) * 0.5, 2.7, 9.5); camLook.set(-8.2, 2.1, -1.5);
   }
 }
 
@@ -232,17 +314,25 @@ function cameraTarget(t) {
 function resize() { world.resize(innerWidth, innerHeight); }
 addEventListener('resize', resize);
 const clock = new THREE.Clock();
-let t = 0;
+let time = 0;
 function loop() {
-  const dt = Math.min(clock.getDelta(), 0.05); t += dt;
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const scale = slowT > 0 ? 0.2 : 1;
+  if (slowT > 0) slowT -= dt;
+  const gdt = dt * scale; time += gdt;
   let shake = 0;
-  if (!paused) shake = game.update(dt, t) || 0;
-  world.update(dt, t);
+  if (!paused) shake = game.update(gdt, time) || 0;
+  world.update(gdt, time);
   if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) $('#hint').classList.add('gone'); }
-  cameraTarget(t);
-  const k = Math.min(1, dt * 3);
+  if (celebrate && (current === 'end' || camMode === 'end')) {
+    confT -= dt;
+    if (confT <= 0) { confT = 0.45; world.confetti(new THREE.Vector3(celebrate.obj.position.x + (Math.random() - 0.5) * 3, 4.5, -0.5), 18, 0.6); }
+  }
+  cameraTarget(time);
+  const k = Math.min(1, dt * (slowT > 0 ? 5 : 3));
   curPos.lerp(camPos, k); curLook.lerp(camLook, k);
   const cam = world.camera;
+  curFov += (cam.fov - curFov) * k; cam.fov = curFov;
   cam.position.copy(curPos);
   if (shake > 0) cam.position.add(new THREE.Vector3((Math.random() - 0.5) * shake * 0.5, (Math.random() - 0.5) * shake * 0.5, 0));
   cam.lookAt(curLook); cam.updateProjectionMatrix();
@@ -251,14 +341,18 @@ function loop() {
 }
 
 // ---------- démarrage ----------
+applyI18n();
 resize();
 setTimeout(() => {
   renderPortraits();
   $('#img-givre').src = portraits[SNOWMAN.id].full;
-  $('#img-duo').src = portraits[cfg.p1 === 'amara' ? 'lina' : 'amara'].full;
+  $('#img-duo').src = portraits['pere-noel'].full;
   refreshModes(); refreshAudioBtns(); refreshRecord();
   toMenuScene();
-  cameraTarget(0); curPos.copy(camPos); curLook.copy(camLook);
+  cameraTarget(0); curPos.copy(camPos); curLook.copy(camLook); curFov = world.camera.fov;
   show('menu');
   loop();
 }, 30);
+
+// Hors ligne + mises à jour : petit service worker (seulement en https).
+if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

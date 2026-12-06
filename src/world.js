@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { M, snowMat, snowBump, mesh, lumpy, rnd } from './materials.js';
+import { buildDecor } from './decor.js';
 
 export const ARENA = { px: 5.6, wallX: 4.75, wallTop: 1.0, ground: 0 };
 
@@ -40,12 +41,7 @@ export function createWorld(canvas, lowPower) {
   gg.computeVertexNormals();
   mesh(gg, M('#e6eeff', { roughness: 0.9, bumpMap: snowBump, bumpScale: 1.5 }), [0, 0, 0], scene, { cast: false });
 
-  const mtn = M('#8f9fd6', { roughness: 1 });
-  for (let i = 0; i < 7; i++) { const m = mesh(new THREE.ConeGeometry(14 + rnd() * 8, 18 + rnd() * 10, 6), mtn, [-70 + i * 24 + rnd() * 8, 4, -80 - rnd() * 20], scene, { cast: false }); mesh(new THREE.ConeGeometry(6, 7, 6), snowMat, [0, 6.3, 0.4], m, { cast: false }); }
-  const trees = lowPower ? 22 : 40;
-  for (let i = 0; i < trees; i++) pine(scene, 0.8 + rnd() * 1.1, (rnd() - 0.5) * 70, -20 - rnd() * 25);
-  const cols = ['#f1d9b5', '#e9b7a0', '#cfdcf0', '#f3e5c8', '#d9c3e6'];
-  for (let i = 0; i < 6; i++) house(scene, -14 + i * 5.5 + rnd() * 1.5, -18 - rnd() * 4, (rnd() - 0.5) * 0.6, cols[i % 5]);
+  const decor = buildDecor(scene, lowPower);
 
   // lumières (fin d'après-midi)
   scene.add(new THREE.HemisphereLight('#8fb0f0', '#f3d2c0', 0.85));
@@ -70,16 +66,27 @@ export function createWorld(canvas, lowPower) {
   const flakes = new THREE.Points(fg, new THREE.PointsMaterial({ size: 0.13, map: new THREE.CanvasTexture(dot), transparent: true, depthWrite: false }));
   scene.add(flakes);
 
-  // pointillés de visée
-  const aimDots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 12, 8), new THREE.MeshBasicMaterial({ color: '#FFD166', depthTest: false, transparent: true, fog: false }), 18);
-  aimDots.count = 0; aimDots.frustumCulled = false; aimDots.renderOrder = 10; scene.add(aimDots);
+  // pointillés de visée : rouge vif cerclé de blanc, toujours devant, bien visibles sur la neige et le ciel
+  const aimMax = 60;
+  const aimOut = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 14, 10), new THREE.MeshBasicMaterial({ color: '#ffffff', depthTest: false, fog: false }), aimMax);
+  const aimDots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 14, 10), new THREE.MeshBasicMaterial({ color: '#E0182D', depthTest: false, fog: false }), aimMax);
+  for (const [m, o] of [[aimOut, 10], [aimDots, 11]]) { m.count = 0; m.frustumCulled = false; m.renderOrder = o; scene.add(m); }
 
   // éclats de neige
   const parts = [];
   const pGeo = new THREE.SphereGeometry(0.07, 8, 6);
-  const pMat = new THREE.MeshStandardMaterial({ color: '#f4f8ff', roughness: 0.9 });
+  const pMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 });
   const pool = new THREE.InstancedMesh(pGeo, pMat, 300); pool.count = 0; pool.frustumCulled = false; scene.add(pool);
-  const tmp = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+  const tmp = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), col = new THREE.Color();
+  const SNOW = new THREE.Color('#f4f8ff');
+  pool.setColorAt(0, SNOW);
+
+  // confettis de fête
+  const CONF_MAX = 500, CONF_COLORS = ['#FF7A26', '#FFC233', '#E5484D', '#2FA85A', '#3F7CF5', '#9B5DE5', '#ffffff'].map((c) => new THREE.Color(c));
+  const conf = [];
+  const confMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.11, 0.17), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, fog: false }), CONF_MAX);
+  confMesh.count = 0; confMesh.frustumCulled = false; confMesh.setColorAt(0, CONF_COLORS[0]); scene.add(confMesh);
+  const eul = new THREE.Euler();
 
   return {
     renderer, scene, camera, forts,
@@ -88,17 +95,25 @@ export function createWorld(canvas, lowPower) {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     },
-    burst(pos, n = 18, power = 4) {
+    burst(pos, n = 18, power = 4, colors) {
+      const cs = colors ? colors.map((c) => new THREE.Color(c)) : null;
       for (let i = 0; i < n && parts.length < 300; i++) {
-        parts.push({ p: pos.clone(), v: new THREE.Vector3((rnd() - 0.5) * power, rnd() * power * 0.9, (rnd() - 0.5) * power * 0.6), life: 0.5 + rnd() * 0.5, s: 0.6 + rnd() * 1.2 });
+        parts.push({ p: pos.clone(), v: new THREE.Vector3((rnd() - 0.5) * power, rnd() * power * 0.9, (rnd() - 0.5) * power * 0.6), life: 0.5 + rnd() * 0.5, s: 0.6 + rnd() * 1.2, c: cs ? cs[i % cs.length] : SNOW });
+      }
+    },
+    confetti(pos, n = 80, spread = 1) {
+      for (let i = 0; i < n && conf.length < CONF_MAX; i++) {
+        const a = Math.random() * Math.PI * 2, sp = (2 + Math.random() * 5) * spread;
+        conf.push({ p: pos.clone(), v: new THREE.Vector3(Math.cos(a) * sp * 0.8, 3 + Math.random() * 6 * spread, Math.sin(a) * sp * 0.5), r: new THREE.Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6), w: new THREE.Vector3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14), life: 2.5 + Math.random() * 1.5, c: CONF_COLORS[i % CONF_COLORS.length] });
       }
     },
     setAim(points) {
-      const n = Math.min(points.length, 18); aimDots.count = n;
-      for (let i = 0; i < n; i++) { const s = 1 - i / 22; tmp.compose(points[i], q, sc.set(s, s, s)); aimDots.setMatrixAt(i, tmp); }
-      aimDots.instanceMatrix.needsUpdate = true;
+      const n = Math.min(points.length, aimMax); aimDots.count = n; aimOut.count = n;
+      for (let i = 0; i < n; i++) { const s = 1 - i / (aimMax + 8); tmp.compose(points[i], q, sc.set(s, s, s)); aimDots.setMatrixAt(i, tmp); aimOut.setMatrixAt(i, tmp); }
+      aimDots.instanceMatrix.needsUpdate = true; aimOut.instanceMatrix.needsUpdate = true;
     },
     update(dt, t) {
+      decor.update(dt, t);
       const a = fg.attributes.position;
       for (let i = 0; i < N; i++) {
         let y = a.getY(i) - dt * (0.6 + (i % 5) * 0.12);
@@ -113,9 +128,22 @@ export function createWorld(canvas, lowPower) {
         pt.v.y -= 12 * dt; pt.p.addScaledVector(pt.v, dt);
         if (pt.p.y < 0.05) { pt.p.y = 0.05; pt.v.multiplyScalar(0.4); }
         const s = pt.s * Math.min(1, pt.life * 2.5);
-        tmp.compose(pt.p, q, sc.set(s, s, s)); pool.setMatrixAt(k++, tmp);
+        tmp.compose(pt.p, q, sc.set(s, s, s)); pool.setColorAt(k, pt.c); pool.setMatrixAt(k++, tmp);
       }
-      pool.count = k; pool.instanceMatrix.needsUpdate = true;
+      pool.count = k; pool.instanceMatrix.needsUpdate = true; if (pool.instanceColor) pool.instanceColor.needsUpdate = true;
+      let c = 0;
+      for (let i = conf.length - 1; i >= 0; i--) {
+        const f = conf[i]; f.life -= dt;
+        if (f.life <= 0) { conf.splice(i, 1); continue; }
+        f.v.multiplyScalar(1 - Math.min(1, dt * 1.8)); f.v.y -= 4 * dt; f.p.addScaledVector(f.v, dt);
+        f.p.x += Math.sin(t * 3 + i) * dt * 0.3;
+        if (f.p.y < 0.03) { f.p.y = 0.03; f.v.set(0, 0, 0); f.w.multiplyScalar(0.9); }
+        f.r.addScaledVector(f.w, dt);
+        const s = Math.min(1, f.life * 1.5);
+        tmp.compose(f.p, q.setFromEuler(eul.set(f.r.x, f.r.y, f.r.z)), sc.set(s, s, s)); confMesh.setColorAt(c, f.c); confMesh.setMatrixAt(c++, tmp);
+      }
+      q.identity();
+      confMesh.count = c; confMesh.instanceMatrix.needsUpdate = true; if (confMesh.instanceColor) confMesh.instanceColor.needsUpdate = true;
     },
   };
 }
@@ -135,29 +163,4 @@ function fort(scene, side) {
   g.rotation.y = -side * 0.15;
   scene.add(g);
   return g;
-}
-
-function pine(scene, h, x, z) {
-  const g = new THREE.Group(); g.position.set(x, 0, z);
-  mesh(new THREE.CylinderGeometry(0.1 * h, 0.14 * h, 0.6 * h, 6), M('#5a3a24'), [0, 0.3 * h, 0], g, { cast: false });
-  const green = M('#1f5a4a', { roughness: 0.8 });
-  for (let i = 0; i < 4; i++) {
-    const r = (1.1 - i * 0.22) * h, y = (0.7 + i * 0.55) * h;
-    mesh(new THREE.ConeGeometry(r, 0.9 * h, 12), green, [0, y, 0], g, { cast: false });
-    mesh(new THREE.ConeGeometry(r * 0.9, 0.5 * h, 12, 1, true), snowMat, [0, y + 0.25 * h, 0.02], g, { cast: false });
-  }
-  scene.add(g);
-}
-
-function house(scene, x, z, rotY, col) {
-  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY;
-  mesh(new RoundedBoxGeometry(2.4, 1.8, 2, 2, 0.08), M(col, { roughness: 0.8 }), [0, 0.9, 0], g, { cast: false });
-  const tri = (w, h, d) => { const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(0, h); sh.lineTo(w / 2, 0); sh.closePath(); const ge = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 2 }); ge.translate(0, 0, -d / 2); return ge; };
-  mesh(tri(2.9, 1.3, 2.3), M('#7a3a2c', { roughness: 0.8 }), [0, 1.8, 0], g, { cast: false });
-  mesh(tri(3.0, 1.36, 2.4), snowMat, [0, 1.88, 0], g, { cast: false });
-  const win = new THREE.MeshStandardMaterial({ color: '#ffcf73', emissive: '#ffb347', emissiveIntensity: 2.2 });
-  for (const wx of [-0.6, 0.6]) mesh(new RoundedBoxGeometry(0.45, 0.5, 0.05, 2, 0.02), win, [wx, 1, 1.01], g, { cast: false });
-  mesh(new RoundedBoxGeometry(0.5, 0.9, 0.05, 2, 0.02), M('#5b3a26'), [0, 0.45, 1.01], g, { cast: false });
-  mesh(new THREE.BoxGeometry(0.3, 0.8, 0.3), M('#7d4a3a'), [0.7, 2.7, -0.3], g, { cast: false });
-  scene.add(g);
 }

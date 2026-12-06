@@ -1,0 +1,18 @@
+<!doctype html><html><body style="margin:0;background:#23479A">
+<canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { buildCharacter, ALL_IDS, SNOWMAN } from '/src/characters.js';
+const W = 1600, H = 700;
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95;
+const sc = new THREE.Scene(); sc.background = new THREE.Color('#3b5fae');
+sc.add(new THREE.HemisphereLight('#8fb0f0', '#f3d2c0', 1.1));
+const sun = new THREE.DirectionalLight('#ffbf80', 3); sun.position.set(-8, 7, 10); sc.add(sun);
+const rim = new THREE.DirectionalLight('#a9c6ff', 2); rim.position.set(7, 6, -9); sc.add(rim);
+const ids = [...ALL_IDS.slice(6), SNOWMAN.id, ...ALL_IDS.slice(0,6)];
+const row1 = ids.slice(0, 8), row2 = ids.slice(8);
+[row1, row2].forEach((row, j) => row.forEach((id, i) => { const c = buildCharacter(id); c.position.set((i - 3.5) * 2.3, j === 0 ? 2.5 : -6, 0); c.rotation.y = 0.3; sc.add(c); }));
+const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 100); cam.position.set(0, 3.9, 17); cam.lookAt(0, 3.9, 0);
+r.render(sc, cam); window.DONE = true;
+</script></body></html>

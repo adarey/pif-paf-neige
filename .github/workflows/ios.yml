@@ -1,0 +1,38 @@
+# Construit l'appli iPhone sur un Mac de GitHub et l'envoie sur App Store Connect (TestFlight).
+# Lancement : onglet Actions > « Appli iPhone » > Run workflow.
+# Secrets nécessaires (Settings > Secrets and variables > Actions) :
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (contenu du fichier .p8)
+name: Appli iPhone
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: 'Numéro de version (ex. 1.0)', default: '1.0', required: true }
+jobs:
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm run build && npx cap sync ios
+      - name: Clé App Store Connect
+        env: { ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}' }
+        run: |
+          mkdir -p ~/private_keys
+          printf '%s' "$ASC_KEY_P8" > ~/private_keys/AuthKey.p8
+      - name: Archive
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" archive \
+            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM='${{ secrets.APPLE_TEAM_ID }}' \
+            MARKETING_VERSION='${{ inputs.version }}' CURRENT_PROJECT_VERSION='${{ github.run_number }}' \
+            -allowProvisioningUpdates -authenticationKeyPath ~/private_keys/AuthKey.p8 \
+            -authenticationKeyID '${{ secrets.ASC_KEY_ID }}' -authenticationKeyIssuerID '${{ secrets.ASC_ISSUER_ID }}'
+      - name: Envoi sur App Store Connect
+        run: |
+          /usr/libexec/PlistBuddy -c "Add :teamID string ${{ secrets.APPLE_TEAM_ID }}" ios/ci/ExportOptions.plist
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist ios/ci/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates -authenticationKeyPath ~/private_keys/AuthKey.p8 \
+            -authenticationKeyID '${{ secrets.ASC_KEY_ID }}' -authenticationKeyIssuerID '${{ secrets.ASC_ISSUER_ID }}'
+      - if: always()
+        run: rm -f ~/private_keys/AuthKey.p8

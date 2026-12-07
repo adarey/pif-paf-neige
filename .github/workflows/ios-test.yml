@@ -1,0 +1,17 @@
+# Vérifie à chaque push que l'appli iPhone se compile (sans signature, sans envoi).
+name: Test appli iPhone
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'src/**', 'index.html', 'package.json', 'capacitor.config.json', '.github/workflows/ios-test.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm run build && npx cap sync ios
+      - run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO | tail -20

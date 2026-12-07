@@ -1,0 +1,12 @@
+{
+  "appId": "ch.lesrey.pifpafneige",
+  "appName": "Pif Paf Neige",
+  "webDir": "dist",
+  "backgroundColor": "#23479A",
+  "ios": { "contentInset": "never", "backgroundColor": "#23479A" },
+  "android": { "backgroundColor": "#23479A" },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 1200, "backgroundColor": "#23479A", "showSpinner": false, "launchAutoHide": true },
+    "StatusBar": { "overlaysWebView": true, "style": "DARK" }
+  }
+}

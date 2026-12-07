@@ -1,4 +1,10 @@
 // Point d'entrée : écrans, commandes, caméra et boucle de jeu.
+// Polices intégrées (aucune connexion à Google : mieux pour la vie privée des enfants et hors ligne)
+import '@fontsource/fredoka/latin-500.css';
+import '@fontsource/fredoka/latin-600.css';
+import '@fontsource/fredoka/latin-700.css';
+import '@fontsource/nunito/latin-700.css';
+import '@fontsource/nunito/latin-800.css';
 import * as THREE from 'three';
 import { createWorld } from './world.js';
 import { createGame } from './game.js';
@@ -10,7 +16,8 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const ua = navigator.userAgent;
 const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+const native = !!window.Capacitor?.isNativePlatform?.();
+const standalone = native || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
 const canFullscreen = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) && !isIOS;
 const isPC = matchMedia('(pointer: fine)').matches && !matchMedia('(pointer: coarse)').matches;
 const lowPower = /Android|iPhone|iPad|iPod/i.test(ua) || (navigator.hardwareConcurrency || 8) <= 4;
@@ -414,4 +421,4 @@ setTimeout(() => {
 }, 30);
 
 // Hors ligne + mises à jour : petit service worker (seulement en https).
-if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+if (!native && 'serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

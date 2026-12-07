@@ -302,21 +302,34 @@ touch.addEventListener('pointerdown', (e) => {
   const side = cfg.mode === 'duo' ? (e.clientX < innerWidth / 2 ? -1 : 1) : -1;
   if ([...touches.values()].some((tt) => tt.side === side)) return;
   if (!game.aimStart(side)) return;
-  touches.set(e.pointerId, { side, x: e.clientX, y: e.clientY });
+  touches.set(e.pointerId, { side, x: e.clientX, y: e.clientY, aiming: true });
   touch.setPointerCapture?.(e.pointerId);
   if (hintTimer > 0) hintTimer = Math.min(hintTimer, 1.5);
 });
-touch.addEventListener('pointermove', (e) => { const tt = touches.get(e.pointerId); if (tt) game.aimMove(tt.side, e.clientX - tt.x, e.clientY - tt.y, 30 / innerHeight); });
+touch.addEventListener('pointermove', (e) => {
+  const tt = touches.get(e.pointerId); if (!tt) return;
+  // après s'être caché (doigt toujours posé) : on reprend la visée depuis la position actuelle
+  if (!tt.aiming) { if (!game.aimStart(tt.side)) return; tt.aiming = true; tt.x = e.clientX; tt.y = e.clientY; }
+  if (!game.aimMove(tt.side, e.clientX - tt.x, e.clientY - tt.y, 30 / innerHeight)) tt.aiming = false;
+});
 const endTouch = (e) => { const tt = touches.get(e.pointerId); if (tt) { touches.delete(e.pointerId); game.aimEnd(tt.side); } };
 touch.addEventListener('pointerup', endTouch);
 touch.addEventListener('pointercancel', (e) => { const tt = touches.get(e.pointerId); if (tt) { touches.delete(e.pointerId); game.aimCancel(tt.side); } });
+// Bouton « Se cacher » : il doit marcher même quand l'autre doigt vise ou vient de lancer.
+// Sur téléphone on écoute les événements « touch » (pas annulés par les gestes à deux doigts d'iOS).
 for (const b of $$('.hide-btn')) {
   const side = +b.dataset.side;
-  const on = (e) => { e.preventDefault(); unlockAudio(); game.setHidden(side, true); };
-  const off = () => game.setHidden(side, false);
-  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+  const on = (e) => { if (e.cancelable) e.preventDefault(); unlockAudio(); game.setHidden(side, true); };
+  const off = (e) => { if (e.targetTouches && e.targetTouches.length) return; game.setHidden(side, false); };
+  b.addEventListener('touchstart', on, { passive: false });
+  b.addEventListener('touchend', off); b.addEventListener('touchcancel', off);
+  b.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') on(e); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, (e) => { if (e.pointerType !== 'touch') off(e); });
   b.addEventListener('contextmenu', (e) => e.preventDefault());
 }
+// Pendant la partie : pas de zoom ni de geste système à deux doigts (sinon iOS annule les appuis).
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault());
+document.addEventListener('touchmove', (e) => { if (document.body.classList.contains('playing')) e.preventDefault(); }, { passive: false });
 // Clavier : Espace ou S = se cacher (joueur 1), flèche du bas = se cacher (joueur 2), Échap = pause.
 const HIDE1 = (e) => e.code === 'Space' || e.key === 's' || e.key === 'S';
 addEventListener('keydown', (e) => {

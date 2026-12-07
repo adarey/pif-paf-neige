@@ -372,15 +372,16 @@ export function createGame(world, events) {
     showcase(ids) { clearScene(); players = [makePlayer(-1, ids[0], true), makePlayer(1, ids[1], true)]; state = 'showcase'; },
     aimStart(side) { const p = playerOf(side); if (!p || state !== 'play' || p.st.hidden || p.st.ammo <= 0 || p.st.frozen > 0) return false; p.aim = { vel: null }; p.st.aiming = true; return true; },
     aimMove(side, dx, dy, scale) {
-      const p = playerOf(side); if (!p || !p.aim) return;
+      const p = playerOf(side); if (!p || !p.aim) return false;
       const len = Math.hypot(dx, dy);
-      if (len < 12) { p.aim.vel = null; return; }
+      if (len < 12) { p.aim.vel = null; return true; }
       let vx = -dx * scale, vy = dy * scale;
       if (vx * -side < 0.5) vx = -side * 0.5; // toujours vers l'adversaire
       if (vy < 0.3) vy = 0.3;
       const v = new THREE.Vector3(vx, vy, 0);
       const s = THREE.MathUtils.clamp(v.length(), MIN_SPEED, MAX_SPEED); v.setLength(s * p.tr.speedMul);
       p.aim.vel = v; p.aim.power = (s - MIN_SPEED) / (MAX_SPEED - MIN_SPEED);
+      return true;
     },
     aimEnd(side) {
       const p = playerOf(side); if (!p || !p.aim) return;

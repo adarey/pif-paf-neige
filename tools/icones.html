@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#888;display:flex;flex-wrap:wrap;gap:20px;padding:20px;font-family:Fredoka,sans-serif}
+.ic{position:relative;width:512px;height:512px;overflow:hidden}
+.ic canvas{position:absolute;inset:0;width:512px;height:512px}
+.t{position:absolute;left:0;right:0;text-align:center;color:#fff;font-weight:700;-webkit-text-stroke:14px #16306E;paint-order:stroke fill;line-height:.9}
+.ball{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 35%,#BCD0F0)}
+</style></head><body>
+<div class="ic" id="i1" style="background:radial-gradient(circle at 50% 35%,#4F7FE0,#1B3A86 75%)"><canvas></canvas></div>
+<div class="ic" id="i2" style="background:linear-gradient(#FFB347,#FF6A1A)"><canvas></canvas><div class="t" style="bottom:28px;font-size:118px">Pif Paf!</div></div>
+<div class="ic" id="i3" style="background:radial-gradient(circle at 50% 30%,#3E6FD8,#16306E 80%)"><canvas></canvas></div>
+<div class="ic" id="i4" style="background:linear-gradient(#2FA85A,#1C7A3E)"><canvas></canvas><div class="t" style="bottom:22px;font-size:84px">PIF PAF!</div></div>
+<script type="module">
+import * as THREE from 'three';
+import { buildCharacter } from '/src/characters.js';
+import { snowMat, mesh, lumpy } from '/src/materials.js';
+function scene3d(cv, setup) {
+  const r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, preserveDrawingBuffer: true });
+  r.setPixelRatio(2); r.setSize(512, 512, false); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight('#a9c4ff', '#f3d2c0', 1.2));
+  const sun = new THREE.DirectionalLight('#ffd2a0', 3); sun.position.set(-6, 8, 10); sc.add(sun);
+  const rim = new THREE.DirectionalLight('#bfd6ff', 2.5); rim.position.set(7, 5, -8); sc.add(rim);
+  const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 100);
+  setup(sc, cam); r.render(sc, cam);
+}
+const ball = (sc, x, y, z, s) => { const m = mesh(lumpy(new THREE.SphereGeometry(0.2, 32, 20), 0.03), snowMat, [x, y, z], sc); m.scale.setScalar(s); return m; };
+// 1 : Bonhomme Givré avec sa boule
+scene3d(document.querySelector('#i1 canvas'), (sc, cam) => {
+  const c = buildCharacter('givre'); c.rotation.y = 0.35; sc.add(c);
+  const u = c.userData; u.armR.rotation.z = u.arms.aim; u.armR.rotation.x = -0.5;
+  cam.position.set(0, 2.55, 7.6); cam.lookAt(0, 2.2, 0);
+});
+// 2 : boule qui éclate
+scene3d(document.querySelector('#i2 canvas'), (sc, cam) => {
+  ball(sc, 0, 0.35, 0, 7.5);
+  for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; ball(sc, Math.cos(a) * 2.3, 0.35 + Math.sin(a) * 2.1, 0, 0.9 + (i % 3) * 0.6); }
+  cam.position.set(0, 0.6, 12); cam.lookAt(0, 0.1, 0);
+});
+// 3 : trio de Noël
+scene3d(document.querySelector('#i3 canvas'), (sc, cam) => {
+  for (const [id, x, ry] of [['pingouin', -1.6, 0.5], ['pere-noel', 0, 0], ['renne', 1.6, -0.5]]) { const c = buildCharacter(id); c.position.x = x; c.rotation.y = ry; sc.add(c); }
+  ball(sc, 0.9, 3.2, 1, 1.6);
+  cam.position.set(0, 2.2, 11.5); cam.lookAt(0, 1.75, 0);
+});
+// 4 : Père Noël qui lance
+scene3d(document.querySelector('#i4 canvas'), (sc, cam) => {
+  const c = buildCharacter('lutin'); c.rotation.y = 0.4; sc.add(c);
+  const u = c.userData; u.armR.rotation.z = u.arms.aim; u.armR.rotation.x = -0.5;
+  ball(sc, -1.15, 2.7, 0.5, 1.4);
+  cam.position.set(0, 1.55, 6.4); cam.lookAt(0, 1.75, 0);
+});
+window.done = true;
+</script></body></html>

@@ -2,7 +2,7 @@
 # Le numéro d'image est mis à jour automatiquement par la GitHub Action après chaque push.
 services:
   pifpaf:
-    image: ghcr.io/adarey/pif-paf-neige:8e05d2275db11c630c93b5b77e0029cff2b39280
+    image: ghcr.io/adarey/pif-paf-neige:5c19dae5f2e947cac5c67dc66e393d370dd08b1e
     container_name: pifpaf-auto
     restart: unless-stopped
     networks:

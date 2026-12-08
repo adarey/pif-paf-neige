@@ -8,6 +8,15 @@ services:
     networks:
       npm:
         aliases: [pifpaf]   # Nginx Proxy Manager envoie vers « pifpaf »
+  pifpaf-ws:
+    # petit serveur de salons du jeu à deux en ligne (ne garde aucune donnée)
+    image: ghcr.io/adarey/pif-paf-neige:ws-d3333b6538f0d75561459a26b189f2b2983620b8
+    container_name: pifpaf-ws
+    restart: unless-stopped
+    mem_limit: 128m
+    networks:
+      npm:
+        aliases: [pifpaf-ws]
 networks:
   npm:
     name: nginx-proxy-manager_default

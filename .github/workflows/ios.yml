@@ -10,12 +10,16 @@ on:
   workflow_dispatch:
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - name: Secrets présents ?
         env: { K: '${{ secrets.ASC_KEY_P8 }}' }
         run: if [ -z "$K" ]; then echo "::error::Ajoute d'abord les secrets Apple (voir en haut de ce fichier)"; exit 1; fi
+      # Apple exige le SDK iOS 26 ou plus récent pour l'envoi
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - run: xcodebuild -version
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci && npm run build && npx cap sync ios

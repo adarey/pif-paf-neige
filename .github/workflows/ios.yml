@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci && npm run build && npx cap sync ios
-      - run: echo "VERSION=$(cat ios/ci/version.txt)" >> "$GITHUB_ENV"
+      - run: echo "VERSION=$(head -1 ios/ci/version.txt)" >> "$GITHUB_ENV"
       - name: Clé App Store Connect
         env: { ASC_KEY_P8: '${{ secrets.ASC_KEY_P8 }}' }
         run: |

@@ -17,7 +17,7 @@ const T = {
     easy: 'Facile', medium: 'Moyen', hard: 'Costaud',
     hint_facile: 'Il vise doucement : parfait pour les petits.', hint_moyen: 'Il vise bien et se cache parfois.', hint_costaud: 'Rapide, précis, il esquive. Bonne chance !',
     playSolo: 'Jouer seul', duo: 'À deux', duoSub: 'Sur le même écran', duoHow: 'Comment ça marche', p1: 'Joueur 1', p2: 'Joueur 2', leftHalf: 'Moitié gauche', rightHalf: 'Moitié droite', duoThumb: 'Chacun vise et lance avec son pouce.', playDuo: 'Jouer à deux',
-    rounds: 'Nombre de manches', pick: 'Choisis ton personnage', pickP: (n) => `Joueur ${n}, choisis ton personnage`, kids: 'Les enfants', xmas: 'Les héros de Noël',
+    rounds: 'Manches', pick: 'Choisis ton personnage', pickP: (n) => `Joueur ${n}, choisis ton personnage`, kids: 'Les enfants', xmas: 'Les héros de Noël',
     balanced: 'Équilibré : aucun point faible', power: 'Pouvoir', weak: 'Petit défaut', go: "C'est parti !", taken: 'Joueur 1',
     helpTitle: 'Comment jouer ?',
     help1: '<b>Vise</b> : pose ton doigt sur l\'écran et tire-le en arrière, comme un lance-pierre. Les points rouges montrent où ira la boule.',

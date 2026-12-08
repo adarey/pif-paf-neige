@@ -40,14 +40,13 @@
 </section>
 
 <section id="modes" class="screen dim">
-  <header class="bar"><button class="icon-btn" data-go="menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="h-outline" data-i18n="howPlay"></h2></header>
+  <header class="bar"><button class="icon-btn" data-go="menu" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="h-outline" data-i18n="howPlay"></h2><div class="rounds"><span data-i18n="rounds"></span><button class="round-btn" data-rounds="1">1</button><button class="round-btn" data-rounds="3">3</button><button class="round-btn" data-rounds="5">5</button></div></header>
   <div class="cards">
     <div class="card">
       <img class="card-img" id="img-givre" alt="">
       <div class="card-body">
         <h3 data-i18n="vsAi"></h3>
         <p class="muted" data-i18n="vsAiSub"></p>
-        <p class="label" data-i18n="level"></p>
         <div class="pills" id="levels">
           <button class="pill-btn" data-level="facile" data-i18n="easy"></button>
           <button class="pill-btn" data-level="moyen" data-i18n="medium"></button>
@@ -69,7 +68,6 @@
       </div>
     </div>
   </div>
-  <div class="rounds"><span data-i18n="rounds"></span><button class="round-btn" data-rounds="1">1</button><button class="round-btn" data-rounds="3">3</button><button class="round-btn" data-rounds="5">5</button></div>
 </section>
 
 <section id="online" class="screen dim" data-step="home">
@@ -111,7 +109,7 @@
   <header class="bar"><button class="icon-btn" data-go="modes" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="h-outline" id="select-title"></h2></header>
   <div class="select-body">
     <div class="hero-card">
-      <img id="hero-img" alt="">
+      <div class="hero-stage"><canvas id="hero-3d"></canvas><img id="hero-img" alt=""></div>
       <div class="hero-info">
         <h3 id="hero-name"></h3>
         <div id="hero-traits"></div>

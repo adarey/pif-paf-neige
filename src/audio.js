@@ -1,12 +1,16 @@
 // Sons fabriqués en direct (aucun fichier audio) + petite musique de fond.
 let ctx = null, master = null, musicGain = null, musicTimer = null;
+const MUSIC_VOL = 0.09;
 export const audio = { sound: localStorage.getItem('ppn-sound') !== 'off', music: localStorage.getItem('ppn-music') !== 'off' };
 
 function ensure() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination);
-    musicGain = ctx.createGain(); musicGain.gain.value = audio.music ? 0.12 : 0; musicGain.connect(master);
+    musicGain = ctx.createGain(); musicGain.gain.value = audio.music ? MUSIC_VOL : 0;
+    // filtre : enlève les aigus qui piquent les oreilles
+    const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 1800; soft.Q.value = 0.5;
+    musicGain.connect(soft); soft.connect(master);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
@@ -98,11 +102,13 @@ const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 
 function note(freq, t, dur, wave, peak) {
   const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = wave; o.frequency.value = freq;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.type = wave === 'square' ? 'triangle' : wave; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(musicGain); o.start(t); o.stop(t + dur + 0.05);
 }
-function bell(freq, t) { note(freq, t, 1.2, 'sine', 0.12); note(freq * 2.01, t, 0.5, 'sine', 0.04); }
+// note de boîte à musique : son rond, une petite harmonie très discrète
+function box(freq, t, dur, peak) { note(freq, t, dur, 'sine', peak); note(freq * 2, t, dur * 0.4, 'sine', peak * 0.08); }
+function bell(freq, t) { note(freq, t, 1.4, 'sine', 0.1); note(freq * 2.01, t, 0.4, 'sine', 0.02); }
 
 let tuneIdx = Math.floor(Math.random() * TUNES.length), pass = 0, pos = 0, nextAt = 0, lastTune = -1;
 function pickNext() {
@@ -117,22 +123,21 @@ function startMusic() {
     if (!audio.music || ctx.state !== 'running') { nextAt = ctx.currentTime + 0.1; return; }
     while (nextAt < ctx.currentTime + 0.3) {
       const tu = TUNES[tuneIdx], n = tu.notes[pos], t = nextAt;
-      // variation : 2e passage une octave plus haut et avec une petite harmonie
-      const up = pass === 1 && tu.name !== 'grelots' ? 12 : 0;
+      // tout est joué une octave plus bas qu'écrit (plus doux) ; variation : 2e passage avec une harmonie grave
+      const DOWN = -12;
       if (n > 0) {
         let held = 1; while (tu.notes[pos + held] === -1) held++;
         const dur = Math.max(tu.len, held * tu.step * 0.95);
-        note(hz(n + up), t, dur, tu.wave, tu.wave === 'square' ? 0.12 : 0.45);
-        if (pass === 1 && pos % 4 === 0) note(hz(n + up - 4), t, dur, 'sine', 0.18);
+        box(hz(n + DOWN), t, dur, 0.4);
+        if (pass === 1 && pos % 4 === 0) note(hz(n + DOWN - 5), t, dur, 'sine', 0.15);
       }
       const b = tu.bass[pos % tu.bass.length];
-      if (b) note(hz(b), t, tu.step * 1.6, 'triangle', 0.3);
-      if (tu.name === 'grelots' && pos % 2 === 1) note(hz(96 + (pos % 4 ? 0 : 3)), t, 0.08, 'square', 0.03);
-      if (pos === 0 && pass === 0) bell(hz(84), t);
+      if (b) note(hz(b), t, tu.step * 1.8, 'sine', 0.32);
+      if (pos === 0 && pass === 0) bell(hz(72), t);
       nextAt += tu.step; pos++;
       if (pos >= tu.notes.length) { pickNext(); nextAt += tu.step * 3; }
     }
   }, 100);
 }
 export function setSound(v) { audio.sound = v; localStorage.setItem('ppn-sound', v ? 'on' : 'off'); }
-export function setMusic(v) { audio.music = v; localStorage.setItem('ppn-music', v ? 'on' : 'off'); if (musicGain) musicGain.gain.value = v ? 0.12 : 0; }
+export function setMusic(v) { audio.music = v; localStorage.setItem('ppn-music', v ? 'on' : 'off'); if (musicGain) musicGain.gain.value = v ? MUSIC_VOL : 0; }

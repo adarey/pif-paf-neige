@@ -1,2 +1,2 @@
 1.0
-# changer ce fichier relance l envoi TestFlight (seule la 1re ligne compte) - essai 3
+# changer ce fichier relance l envoi TestFlight (seule la 1re ligne compte) - musique douce, ecran modes, perso anime

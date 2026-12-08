@@ -8,7 +8,7 @@ import '@fontsource/nunito/latin-800.css';
 import * as THREE from 'three';
 import { createWorld } from './world.js';
 import { createGame } from './game.js';
-import { KIDS, XMAS, SNOWMAN, ALL_IDS, TRAITS, buildCharacter, charInfo } from './characters.js';
+import { KIDS, XMAS, SNOWMAN, ALL_IDS, TRAITS, buildCharacter, charInfo, animateCharacter } from './characters.js';
 import { play, unlockAudio, audio, setSound, setMusic } from './audio.js';
 import { t, lang, setLang, applyI18n } from './i18n.js';
 import { net } from './net.js';
@@ -129,12 +129,61 @@ function buildRoster() {
   }
   const info = charInfo(selected, lang), tr = TRAITS[selected];
   $('#hero-img').src = portraits[selected].full;
+  hero3d.show(selected);
   $('#hero-name').textContent = info.name;
   $('.hero-card').style.setProperty('--team', info.team);
   $('#hero-traits').innerHTML = tr
     ? `<div class="pw"><b>${t('power')} :</b> ${tr.power[lang]}</div><div class="wk"><b>${t('weak')} :</b> ${tr.weak[lang]}</div>`
     : `<div>${t('balanced')}</div>`;
 }
+// Perso choisi en 3D : il saute de joie (petit rendu à part, seulement sur l'écran de choix)
+const hero3d = (() => {
+  const canvas = $('#hero-3d');
+  let r = null, sc = null, cam = null, char = null, id = null, t = 0, st = null, failed = false;
+  function init() {
+    try {
+      r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95;
+      sc = new THREE.Scene();
+      sc.add(new THREE.HemisphereLight('#8fb0f0', '#f3d2c0', 1.1));
+      const sun = new THREE.DirectionalLight('#ffbf80', 3); sun.position.set(-8, 7, 10); sc.add(sun);
+      const rim = new THREE.DirectionalLight('#a9c6ff', 2.2); rim.position.set(7, 6, -9); sc.add(rim);
+      cam = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
+      document.body.classList.add('hero3d');
+    } catch (e) { failed = true; }
+  }
+  function frame() {
+    const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return false;
+    if (canvas.width !== Math.round(w * r.getPixelRatio()) || canvas.height !== Math.round(h * r.getPixelRatio())) r.setSize(w, h, false);
+    const box = new THREE.Box3().setFromObject(char), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+    cam.aspect = w / h; cam.updateProjectionMatrix();
+    const H = size.y * 1.32; // place pour le saut
+    const tan = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+    const d = Math.max(H / (2 * tan), (size.x * 1.25) / (2 * tan * cam.aspect)) + size.z / 2;
+    cam.position.set(mid.x, mid.y + size.y * 0.2, mid.z + d); cam.lookAt(mid.x, mid.y + size.y * 0.2, mid.z);
+    return true;
+  }
+  return {
+    show(newId) {
+      if (failed) return; if (!r) init(); if (failed) return;
+      if (newId === id && char) return;
+      if (char) sc.remove(char);
+      id = newId; char = buildCharacter(id); char.rotation.y = 0.35; sc.add(char); char.updateMatrixWorld(true);
+      st = { hidden: false, ammo: 0, aiming: false, throwT: 0, hitT: 0, cheer: true, phase: 0 }; t = 0;
+      frame();
+    },
+    update(dt) {
+      if (failed || !r || !char) return;
+      t += dt;
+      frame();
+      const jump = Math.abs(Math.sin(t * 4.2));
+      char.position.y = jump * 0.45;
+      char.scale.set(1 + (1 - jump) * 0.04, 1 - (1 - jump) * 0.05, 1);
+      animateCharacter(char, st, t, dt);
+      r.render(sc, cam);
+    },
+  };
+})();
 $('#btn-pick').onclick = () => {
   if (online()) { onlPicked(selected); return; }
   if (pickStep === 1) {
@@ -318,7 +367,7 @@ const handlers = {
       const txt = p.st.frozen > 0 ? `${ICONS.ice} ${t('frozen')}` : p.st.bonus ? `${ICONS[p.st.bonus]} ${t('next_' + p.st.bonus)}` : '';
       bon.innerHTML = txt; bon.className = 'pbonus' + (txt ? ' show ' + (p.st.frozen > 0 ? 'ice' : p.st.bonus) : '');
     }
-    $('#round-label').textContent = t('roundOf', h.round, need);
+    $('#round-label').textContent = t('round', h.round);
     const clock = $('.clock'); clock.classList.toggle('sudden', h.sudden);
     $('#clock').textContent = h.sudden ? t('sudden') : `${Math.floor(Math.ceil(h.timer) / 60)}:${String(Math.ceil(h.timer) % 60).padStart(2, '0')}`;
     const ws = Math.abs(h.wind);
@@ -649,6 +698,7 @@ function loop() {
   if (onl.inMatch && isHost()) { onl.snapT -= dt; if (onl.snapT <= 0) { onl.snapT = 0.05; net.send({ t: 'snap', s: game.snapshot() }); } }
   world.update(gdt, time);
   if (current === 'tuto') driveTuto();
+  if (current === 'select') hero3d.update(dt);
   updateBubbles(dt);
   if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) $('#hint').classList.add('gone'); }
   if (celebrate && (current === 'end' || camMode === 'end')) {

@@ -1,2 +1,2 @@
 1.0
-# changer ce fichier relance l envoi TestFlight (seule la 1re ligne compte)
+# changer ce fichier relance l envoi TestFlight (seule la 1re ligne compte) - essai 2

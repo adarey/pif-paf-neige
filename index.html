@@ -75,6 +75,7 @@
 <section id="online" class="screen dim" data-step="home">
   <header class="bar"><button class="icon-btn" id="onl-back" data-i18n-label="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="h-outline" data-i18n="onlineTitle"></h2></header>
   <div class="onl-body">
+      <label class="onl-name"><span data-i18n="yourName"></span><input id="onl-name" maxlength="12" autocomplete="given-name" enterkeyhint="done" spellcheck="false"></label>
     <div class="onl-pane onl-home">
       <button class="onl-choice" id="onl-create"><b data-i18n="create"></b><span data-i18n="createSub"></span></button>
       <button class="onl-choice blue" id="onl-join"><b data-i18n="join"></b><span data-i18n="joinSub"></span></button>
@@ -208,6 +209,7 @@
 </section>
 
 <section id="end" class="screen">
+  <div class="emo-bar" id="emo-bar"></div>
   <div class="end-card">
     <div class="ribbon" id="end-ribbon"></div>
     <h2 id="end-title"></h2>
@@ -222,6 +224,7 @@
   </div>
 </section>
 
+<div id="emo-fly" aria-hidden="true"></div>
 <div id="rotate" aria-live="polite"><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M3 9a9 9 0 0 1 4-5M21 15a9 9 0 0 1-4 5"/></svg><p data-i18n="rotate"></p></div></div>
 <script type="module" src="/src/main.js"></script>
 </body>

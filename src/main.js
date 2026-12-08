@@ -207,10 +207,10 @@ function startMatch() {
   game.start({ mode: cfg.mode, level: cfg.level, rounds: cfg.rounds, p1: ids[0], p2: ids[1] });
   onl.inMatch = net2; onl.snapT = 0; fwdLast = null;
   camMode = 'game';
-  for (const [sel, id] of [['#p1card', ids[0]], ['#p2card', ids[1]]]) {
+  for (const [i, sel, id] of [[0, '#p1card', ids[0]], [1, '#p2card', ids[1]]]) {
     const card = $(sel), info = charInfo(id, lang);
     card.querySelector('.avatar').src = portraits[id].head;
-    card.querySelector('.pname').textContent = info.name;
+    card.querySelector('.pname').textContent = (net2 && onl.names[i]) || info.name;
     card.style.setProperty('--team', info.team);
     card.querySelector('.pop').classList.remove('show');
   }
@@ -278,7 +278,7 @@ const handlers = {
   freeze(p) { pop(p, `${ICONS.ice} ${t('frozen')}`, 'ice'); },
   slowmo(p) { if (slowT <= 0) { slowT = 1.5; slowFocus = p.obj.position.clone(); play('slowmo'); } },
   winningHit(p, pos) { slowFocus = pos.clone(); slowT = Math.max(slowT, 0.9); },
-  roundEnd(w) { banner(w ? t('roundFor', w.info.name) : t('tie'), 2000); },
+  roundEnd(w) { banner(w ? t('roundFor', dispName(w)) : t('tie'), 2000); },
   matchEnd(w, players, wins) {
     $('#banner').classList.remove('show');
     focus = w; camMode = 'end'; slowT = 0;
@@ -287,13 +287,14 @@ const handlers = {
     const lost = solo ? w.isAI : net2 ? w !== mine : false;
     celebrate = lost ? null : w;
     $('#end-ribbon').textContent = lost ? t('almost') : t('victory');
-    $('#end-title').textContent = net2 ? (lost ? t('friendWins', w.info.name) : t('youWin')) : lost ? t('aiWins') : t('wins', w.info.name);
+    $('#end-title').textContent = net2 ? (lost ? t('friendWins', dispName(w)) : t('youWin')) : lost ? t('aiWins') : t('wins', w.info.name);
+    $('#end').classList.toggle('online', net2);
     $('#btn-again').disabled = false;
     $('#end-a1').src = portraits[players[0].id].head; $('#end-a2').src = portraits[players[1].id].head;
     $('#end-score').textContent = `${wins[0]} – ${wins[1]}`;
     const who = solo ? human : mine || w;
     const lvl = { facile: t('easy'), moyen: t('medium'), costaud: t('hard') }[cfg.level];
-    $('#end-sub').textContent = solo ? (lost ? t('tryAgain') : t('bravo', lvl)) : t('statsOf', who.info.name);
+    $('#end-sub').textContent = solo ? (lost ? t('tryAgain') : t('bravo', lvl)) : t('statsOf', dispName(who));
     $('#end-stats').innerHTML = [[who.stats.thrown, t('thrown')], [who.stats.hits, t('hits')], [who.stats.dodges, t('dodges')], [who.stats.bestCombo, t('bestCombo')]]
       .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
     if (solo && !lost) { record.wins++; localStorage.setItem('ppn-record', JSON.stringify(record)); refreshRecord(); }
@@ -329,8 +330,16 @@ const handlers = {
 const game = window.__game = createGame(netWorld, withForward(handlers));
 
 // ---------- jeu à deux en ligne (code à 4 chiffres) ----------
-const onl = { p1: null, p2: null, mine: null, other: null, code: '', typed: '', snapT: 0, inMatch: false, phase: 'home', retry: null, timer: 0 };
+const onl = { names: ['', ''], otherName: '', p1: null, p2: null, mine: null, other: null, code: '', typed: '', snapT: 0, inMatch: false, phase: 'home', retry: null, timer: 0 };
 const mySide = () => (cfg.mode === 'guest' ? 1 : -1);
+// prénom du joueur (en ligne) : lettres seulement, 12 au plus
+const cleanName = (s) => String(s || '').normalize('NFC').replace(/[^\p{L}\p{M} '-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+const myName = () => cleanName(localStorage.getItem('ppn-name'));
+const dispName = (p) => (online() && onl.names[p.side < 0 ? 0 : 1]) || p.info.name;
+const nameInput = $('#onl-name');
+nameInput.value = myName();
+nameInput.addEventListener('input', () => { const c = cleanName(nameInput.value); if (c !== nameInput.value.trim()) nameInput.value = c; localStorage.setItem('ppn-name', c); });
+nameInput.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') nameInput.blur(); });
 const onlScreen = $('#online');
 function onlStep(phase, msg, retry) {
   onl.phase = phase;
@@ -377,13 +386,13 @@ function peerGone(txt) {
 function goPick() { pickStep = 1; selected = cfg.p1; onl.mine = null; onl.other = null; buildRoster(); show('select'); }
 function onlPicked(id) {
   cfg.p1 = id; localStorage.setItem('ppn-cfg', JSON.stringify({ ...cfg, mode: 'ai' }));
-  onl.mine = id; net.send({ t: 'pick', id });
+  onl.mine = id; net.send({ t: 'pick', id, name: myName() });
   if (isHost()) maybeStart(); else onlStep('picking');
 }
 function maybeStart() {
   if (!onl.mine || !onl.other) { onlStep('picking'); return; }
-  onl.p1 = onl.mine; onl.p2 = onl.other;
-  net.send({ t: 'start', p1: onl.p1, p2: onl.p2, rounds: cfg.rounds });
+  onl.p1 = onl.mine; onl.p2 = onl.other; onl.names = [myName(), onl.otherName];
+  net.send({ t: 'start', p1: onl.p1, p2: onl.p2, n1: onl.names[0], n2: onl.names[1], rounds: cfg.rounds });
   startMatch();
 }
 function onlAgain() {
@@ -403,10 +412,10 @@ net.onmsg = (m) => {
       if (m.e === 'nocode' || m.e === 'full') { net.leave(); badCode(t(m.e === 'full' ? 'fullCode' : 'badCode')); }
       else onlStep('msg', t('busy'), () => onlStep('home'));
       break;
-    case 'pick': if (ALL_IDS.includes(m.id)) { onl.other = m.id; if (isHost() && onl.mine && current === 'online') maybeStart(); } break;
+    case 'pick': if (ALL_IDS.includes(m.id)) { onl.other = m.id; onl.otherName = cleanName(m.name); if (isHost() && onl.mine && current === 'online') maybeStart(); } break;
     case 'start':
       if (cfg.mode !== 'guest' || !ALL_IDS.includes(m.p1) || !ALL_IDS.includes(m.p2)) break;
-      onl.p1 = m.p1; onl.p2 = m.p2; cfg.rounds = [1, 3, 5].includes(m.rounds) ? m.rounds : 3;
+      onl.p1 = m.p1; onl.p2 = m.p2; onl.names = [cleanName(m.n1), cleanName(m.n2)]; cfg.rounds = [1, 3, 5].includes(m.rounds) ? m.rounds : 3;
       startMatch(); break;
     case 'again': if (isHost() && current === 'end') maybeStart(); break;
     case 'snap': if (cfg.mode === 'guest' && onl.inMatch && m.s) game.applySnapshot(m.s); break;
@@ -422,6 +431,9 @@ net.onmsg = (m) => {
       else if (m.a === 'throw' && Array.isArray(m.v)) game.remoteThrow(1, m.v[0], m.v[1]);
       else if (m.a === 'hide') game.setHidden(1, !!m.on);
       break;
+    case 'emo':
+      if (online() && current === 'end' && EMO[m.e] && performance.now() - emoIn > 300) { emoIn = performance.now(); flyEmo(m.e, false); }
+      break;
     case 'bye':
       if (m.why === 'expired' && onl.phase === 'wait') { leaveOnline(); onlStep('msg', t('badCode'), createRoom); }
       else peerGone(t('friendLeft'));
@@ -432,6 +444,26 @@ net.onclose = () => {
   if (onl.phase === 'wait' && current === 'online' && onl.code) { rejoinWait(); return; }
   peerGone(t('lostNet'));
 };
+// emojis en fin de partie (liste fixe : pas de texte libre entre joueurs)
+const EMO = ['👏', '😂', '😮', '😭', '🔥', '❤️'];
+let emoOut = 0, emoIn = 0;
+$('#emo-bar').innerHTML = EMO.map((e, i) => `<button class="emo" data-e="${i}">${e}</button>`).join('');
+for (const b of $$('#emo-bar .emo')) b.onclick = () => {
+  if (performance.now() - emoOut < 450) return;
+  emoOut = performance.now(); const i = +b.dataset.e;
+  flyEmo(i, true); net.send({ t: 'emo', e: i });
+};
+function flyEmo(i, mine) {
+  const el = document.createElement('div');
+  el.className = 'fly ' + (mine ? 'me' : 'friend');
+  el.style.setProperty('--dx', `${Math.round((Math.random() - 0.5) * 80)}px`);
+  el.innerHTML = `<span>${EMO[i]}</span><small></small>`;
+  const other = mySide() < 0 ? 1 : 0;
+  el.querySelector('small').textContent = mine ? t('you') : onl.names[other] || charInfo(other ? onl.p2 : onl.p1, lang).name;
+  $('#emo-fly').appendChild(el);
+  if (!mine) play('click');
+  setTimeout(() => el.parentNode && el.parentNode.removeChild(el), 2300);
+}
 // saisie du code
 function drawCode() {
   $$('#onl-boxes i').forEach((b, i) => { b.textContent = onl.typed[i] || ''; b.classList.toggle('cur', i === onl.typed.length); });
@@ -606,7 +638,7 @@ setTimeout(() => {
   show('menu');
   // lien reçu d'un ami : pifpaf.lesrey.ch/?code=1234
   const code = new URLSearchParams(location.search).get('code');
-  if (code && /^\d{4}$/.test(code)) { history.replaceState(null, '', location.pathname); onl.typed = code; onlStep('join'); joinRoom(); }
+  if (code && /^\d{4}$/.test(code)) { history.replaceState(null, '', location.pathname); onl.typed = code; onlStep('join'); if (myName()) joinRoom(); else nameInput.focus(); }
   loop();
 }, 30);
 

@@ -2,7 +2,7 @@
 # Le numéro d'image est mis à jour automatiquement par la GitHub Action après chaque push.
 services:
   pifpaf:
-    image: ghcr.io/adarey/pif-paf-neige:2b852489463c090e20c75688edb2ac026a5e4e66
+    image: ghcr.io/adarey/pif-paf-neige:a5a7fe65a75c7f9abecca12e8f8ccd415b533c8f
     container_name: pifpaf-auto
     restart: unless-stopped
     networks:
@@ -10,7 +10,7 @@ services:
         aliases: [pifpaf]   # Nginx Proxy Manager envoie vers « pifpaf »
   pifpaf-ws:
     # petit serveur de salons du jeu à deux en ligne (ne garde aucune donnée)
-    image: ghcr.io/adarey/pif-paf-neige:ws-2b852489463c090e20c75688edb2ac026a5e4e66
+    image: ghcr.io/adarey/pif-paf-neige:ws-a5a7fe65a75c7f9abecca12e8f8ccd415b533c8f
     container_name: pifpaf-ws
     restart: unless-stopped
     mem_limit: 128m

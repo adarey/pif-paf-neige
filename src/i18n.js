@@ -1,6 +1,15 @@
 // Textes du jeu en français et en anglais. La langue suit celle du téléphone, modifiable dans le menu.
 const T = {
   fr: {
+    sameScreen: 'Même écran', online: 'En ligne', duoSub2: 'Sur le même écran, ou chacun sur son appareil avec un code.',
+    onlineTitle: 'Jouer en ligne', onlineSub: 'Chacun sur son téléphone, sa tablette ou son ordi.', create: 'Créer une partie', createSub: 'Tu reçois un code à donner à ton ami.',
+    join: 'Rejoindre', joinSub: "Tape le code de ton ami.", yourCode: 'Ton code', sendCode: 'Envoyer le code', copied: 'Code copié !',
+    waitFriend: 'En attente de ton ami…', codeValid: 'Le code marche pendant 10 minutes.', enterCode: 'Code de ton ami', joinGo: 'Rejoindre la partie',
+    connecting: 'Connexion…', noNet: "Impossible de se connecter. Vérifie Internet et réessaie.", badCode: "Ce code n'existe pas (ou a expiré). Vérifie avec ton ami.",
+    fullCode: 'Cette partie a déjà deux joueurs.', busy: 'Trop de parties ouvertes. Réessaie dans un moment.',
+    friendPicks: 'Ton ami choisit son personnage…', friendLeft: 'Ton ami a quitté la partie.', lostNet: 'La connexion a été perdue.', retry: 'Réessayer', back: 'Retour',
+    shareText: (c) => `Viens jouer à Pif Paf Neige avec moi ! Mon code : ${c}`, hintHost: 'Tu es à gauche. Tire ton doigt en arrière pour viser, lâche pour lancer !',
+    hintGuest: 'Tu es à droite. Tire ton doigt en arrière pour viser, lâche pour lancer !', youWin: 'Tu as gagné !', friendWins: (n) => `${n} a gagné`, connected: 'Ami connecté !', erase: 'Effacer',
     subtitle: 'La bataille de boules de neige', play: 'Jouer', howto: 'Comment jouer', fullscreen: 'Plein écran', install: 'Installer le jeu',
     ready: 'Prêt pour la bataille ?', winsAi: (n) => `${n} victoire${n > 1 ? 's' : ''} contre l'ordi`,
     howPlay: 'Comment veux-tu jouer ?', vsAi: "Contre l'ordi", vsAiSub: 'Affronte Bonhomme Givré', level: 'Difficulté',
@@ -38,6 +47,15 @@ const T = {
     lang: 'English',
   },
   en: {
+    sameScreen: 'Same screen', online: 'Online', duoSub2: 'On the same screen, or each on their own device with a code.',
+    onlineTitle: 'Play online', onlineSub: 'Each on their own phone, tablet or computer.', create: 'Create a game', createSub: 'You get a code to give your friend.',
+    join: 'Join', joinSub: "Type your friend's code.", yourCode: 'Your code', sendCode: 'Send the code', copied: 'Code copied!',
+    waitFriend: 'Waiting for your friend…', codeValid: 'The code works for 10 minutes.', enterCode: "Friend's code", joinGo: 'Join the game',
+    connecting: 'Connecting…', noNet: "Can't connect. Check your Internet and try again.", badCode: "This code doesn't exist (or has expired). Check with your friend.",
+    fullCode: 'This game already has two players.', busy: 'Too many open games. Try again in a moment.',
+    friendPicks: 'Your friend is picking a character…', friendLeft: 'Your friend left the game.', lostNet: 'The connection was lost.', retry: 'Try again', back: 'Back',
+    shareText: (c) => `Come play Pif Paf Neige with me! My code: ${c}`, hintHost: "You're on the left. Pull your finger back to aim, let go to throw!",
+    hintGuest: "You're on the right. Pull your finger back to aim, let go to throw!", youWin: 'You won!', friendWins: (n) => `${n} won`, connected: 'Friend connected!', erase: 'Delete',
     subtitle: 'The great snowball fight', play: 'Play', howto: 'How to play', fullscreen: 'Full screen', install: 'Install the game',
     ready: 'Ready for battle?', winsAi: (n) => `${n} win${n > 1 ? 's' : ''} against the computer`,
     howPlay: 'How do you want to play?', vsAi: 'Vs computer', vsAiSub: 'Take on Frosty Fred', level: 'Difficulty',

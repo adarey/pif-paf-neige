@@ -28,9 +28,21 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/adarey/pif-paf-neige
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Serveur de salons (jeu en ligne)
+        uses: docker/build-push-action@v6
+        with:
+          context: server
+          push: true
+          tags: |
+            ghcr.io/adarey/pif-paf-neige:ws-latest
+            ghcr.io/adarey/pif-paf-neige:ws-${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/adarey/pif-paf-neige
+          cache-from: type=gha,scope=ws
+          cache-to: type=gha,mode=max,scope=ws
       - name: Inscrire la nouvelle image dans compose.yaml
         run: |
-          sed -i -E "s#(image: ghcr.io/adarey/pif-paf-neige:).*#\1${GITHUB_SHA}#" compose.yaml
+          sed -i -E "s#(image: ghcr.io/adarey/pif-paf-neige:)[0-9a-f]{40}\$#\1${GITHUB_SHA}#" compose.yaml
+          sed -i -E "s#(image: ghcr.io/adarey/pif-paf-neige:ws-)[0-9a-f]{40}\$#\1${GITHUB_SHA}#" compose.yaml
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
           git add compose.yaml

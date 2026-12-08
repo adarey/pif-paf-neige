@@ -46,7 +46,7 @@ export function createGame(world, events) {
   const { scene } = world;
   const ballGeo = lumpy(new THREE.SphereGeometry(0.2, 20, 14), 0.03);
   let players = [], balls = [], gifts = [], cfg = null, state = 'idle', timer = 0, wind = 0, round = 1, wins = [0, 0];
-  let countdown = 0, shake = 0, sudden = false, roundPause = 0, giftT = 8;
+  let countdown = 0, shake = 0, sudden = false, roundPause = 0, giftT = 8, nextId = 1;
 
   function makePlayer(side, id, isAI) {
     const obj = buildCharacter(id);
@@ -65,6 +65,9 @@ export function createGame(world, events) {
     for (const p of players) scene.remove(p.obj);
     for (const b of balls) scene.remove(b.mesh);
     for (const g of gifts) scene.remove(g.obj);
+    for (const b of gBalls.values()) scene.remove(b.mesh);
+    for (const g of gGifts.values()) scene.remove(g.obj);
+    gBalls.clear(); gGifts.clear(); me = null; localHide = null;
     players = []; balls = []; gifts = [];
     world.setAim([]);
   }
@@ -103,7 +106,7 @@ export function createGame(world, events) {
     const m = mesh(ballGeo, kind === 'ice' ? iceMat : snowMat, [0, 0, 0], scene);
     m.scale.setScalar(p.tr.ballScale);
     const o = origin(p); m.position.copy(o);
-    balls.push({ mesh: m, pos: o, vel: vel.clone(), owner: p, r: 0.2 * p.tr.ballScale, windMul: p.tr.windMul, ice: kind === 'ice', extra });
+    balls.push({ id: nextId++, mesh: m, pos: o, vel: vel.clone(), owner: p, r: 0.2 * p.tr.ballScale, windMul: p.tr.windMul, ice: kind === 'ice', extra });
   }
 
   function throwBall(p, vel) {
@@ -203,7 +206,7 @@ export function createGame(world, events) {
         const type = GIFTS[Math.floor(Math.random() * GIFTS.length)];
         const obj = makeGift(type); scene.add(obj);
         const x0 = (Math.random() * 2 - 1) * 2.6;
-        gifts.push({ type, obj, x0, pos: new THREE.Vector3(x0, 6.8, 0), life: 0, landed: 0 });
+        gifts.push({ id: nextId++, type, obj, x0, pos: new THREE.Vector3(x0, 6.8, 0), life: 0, landed: 0 });
         giftT = GIFT_EVERY[0] + Math.random() * (GIFT_EVERY[1] - GIFT_EVERY[0]);
         events.sound('giftDrop');
       }
@@ -256,10 +259,61 @@ export function createGame(world, events) {
     }
   }
 
+
+  // ---------- en ligne : l'invité affiche ce que l'hôte calcule ----------
+  const r1 = (v) => Math.round(v * 100) / 100;
+  function snapshot() {
+    return {
+      s: state, ti: r1(timer), w: r1(wind), r: round, wi: wins, su: sudden ? 1 : 0, cd: r1(countdown), sk: r1(shake),
+      p: players.map((p) => { const t = p.st; return [t.lives, t.ammo, t.hidden ? 1 : 0, t.aiming ? 1 : 0, r1(t.throwT), t.bonus, r1(t.frozen), t.shield, t.cheer ? 1 : 0, r1(t.hitT), p.combo, p.stats]; }),
+      b: balls.map((b) => [b.id, r1(b.pos.x), r1(b.pos.y), r1(b.vel.x), r1(b.vel.y), b.r, b.ice ? 1 : 0, b.windMul]),
+      g: gifts.map((g) => [g.id, g.type, r1(g.pos.x), r1(g.pos.y), r1(g.life), r1(g.landed)]),
+    };
+  }
+  const gBalls = new Map(), gGifts = new Map();
+  function applySnapshot(sn) {
+    state = sn.s; timer = sn.ti; wind = sn.w; round = sn.r; wins = sn.wi; sudden = !!sn.su; if (sn.sk > shake) shake = sn.sk;
+    sn.p.forEach((a, i) => {
+      const p = players[i]; if (!p) return; const t = p.st;
+      const local = p === me && localHide !== null;
+      Object.assign(t, { lives: a[0], ammo: a[1], throwT: Math.max(t.throwT, a[4]), frozen: a[6], shield: a[7], cheer: !!a[8], hitT: Math.max(t.hitT, a[9]) });
+      if (!local) t.hidden = !!a[2];
+      if (p !== me) t.aiming = !!a[3];
+      if (t.bonus !== a[5]) setBonus(p, a[5]);
+      p.combo = a[10]; p.stats = a[11];
+    });
+    const seen = new Set();
+    for (const [id, x, y, vx, vy, r, ice, wm] of sn.b) {
+      seen.add(id); let b = gBalls.get(id);
+      if (!b) { const m = mesh(ballGeo, ice ? iceMat : snowMat, [x, y, 0], scene); m.scale.setScalar(r / 0.2); b = { mesh: m, pos: new THREE.Vector3(), vel: new THREE.Vector3(), wm }; gBalls.set(id, b); }
+      b.pos.set(x, y, 0); b.vel.set(vx, vy, 0);
+    }
+    for (const [id, b] of gBalls) if (!seen.has(id)) { scene.remove(b.mesh); gBalls.delete(id); }
+    seen.clear();
+    for (const [id, type, x, y, life, landed] of sn.g) {
+      seen.add(id); let g = gGifts.get(id);
+      if (!g) { const obj = makeGift(type); scene.add(obj); g = { obj }; gGifts.set(id, g); }
+      g.obj.position.set(x, y, 0); g.obj.rotation.y = life * 0.8; g.obj.rotation.z = Math.sin(life * 1.3) * 0.12;
+      const chute = g.obj.children.find((c) => c.isGroup); if (chute) chute.scale.setScalar(landed > 0 ? Math.max(0.01, 1 - landed * 2) : 1);
+    }
+    for (const [id, g] of gGifts) if (!seen.has(id)) { scene.remove(g.obj); gGifts.delete(id); }
+  }
+  let me = null, localHide = null;
+  function updateGuest(dt) {
+    for (const b of gBalls.values()) { b.vel.x += wind * b.wm * dt; b.vel.y -= G * dt; b.pos.addScaledVector(b.vel, dt); b.mesh.position.copy(b.pos); b.mesh.rotation.z -= dt * 8; }
+    for (const p of players) { p.st.throwT = Math.max(0, p.st.throwT - dt); p.st.hitT = Math.max(0, p.st.hitT - dt * 1.6); }
+    const pts = [];
+    if (me && me.aim && me.aim.vel) pts.push(...simulate(origin(me), me.aim.vel, me.tr.preview, 0.04, me.tr.windMul));
+    world.setAim(pts);
+    events.hud({ players, timer: Math.max(0, timer), round, rounds: cfg.rounds, wins, wind, sudden, state });
+    return shake;
+  }
+
   function update(dt, t) {
     for (const p of players) animateCharacter(p.obj, p.st, t, dt);
     if (shake > 0) shake = Math.max(0, shake - dt);
     if (state === 'showcase' || state === 'idle' || !cfg) return 0;
+    if (cfg.mode === 'guest') return updateGuest(dt);
 
     if (state === 'countdown') {
       const before = Math.ceil(countdown);
@@ -365,11 +419,24 @@ export function createGame(world, events) {
     start(config) {
       clearScene(); cfg = config; round = 1; wins = [0, 0];
       players = [makePlayer(-1, config.p1, false), makePlayer(1, config.p2, config.mode === 'ai')];
+      if (config.mode === 'guest') { me = players[1]; state = 'countdown'; for (const p of players) Object.assign(p.st, { ammo: p.tr.maxAmmo, lives: p.tr.lives, shield: p.tr.shield }); return; }
       startRound();
     },
     stop() { clearScene(); state = 'idle'; },
     setPaused(v) { if (v && state === 'play') state = 'paused'; else if (!v && state === 'paused') state = 'play'; },
     showcase(ids) { clearScene(); players = [makePlayer(-1, ids[0], true), makePlayer(1, ids[1], true)]; state = 'showcase'; },
+    snapshot, applySnapshot,
+    // commandes reçues de l'invité (côté hôte)
+    remoteAim(side, on) { const p = playerOf(side); if (p && state === 'play' && !p.st.hidden && p.st.frozen <= 0) p.st.aiming = !!on; },
+    remoteThrow(side, vx, vy) {
+      const p = playerOf(side); if (!p) return;
+      p.st.aiming = false;
+      const v = new THREE.Vector3(+vx || 0, +vy || 0, 0);
+      if (v.x * -side < 0.3) v.x = -side * 0.5;
+      const max = MAX_SPEED * p.tr.speedMul; if (v.length() > max) v.setLength(max);
+      throwBall(p, v);
+    },
+    shake(v) { shake = Math.max(shake, v); },
     aimStart(side) { const p = playerOf(side); if (!p || state !== 'play' || p.st.hidden || p.st.ammo <= 0 || p.st.frozen > 0) return false; p.aim = { vel: null }; p.st.aiming = true; return true; },
     aimMove(side, dx, dy, scale) {
       const p = playerOf(side); if (!p || !p.aim) return false;
@@ -386,10 +453,16 @@ export function createGame(world, events) {
     aimEnd(side) {
       const p = playerOf(side); if (!p || !p.aim) return;
       const v = p.aim.vel; p.aim = null; p.st.aiming = false;
-      if (v) throwBall(p, v);
+      if (v && cfg.mode !== 'guest') throwBall(p, v);
+      return v;
     },
     aimCancel(side) { const p = playerOf(side); if (p) { p.aim = null; p.st.aiming = false; } },
-    setHidden(side, v) { const p = playerOf(side); if (!p || state !== 'play' || p.st.frozen > 0) return; p.st.hidden = v; if (v) { p.aim = null; p.st.aiming = false; } },
+    setHidden(side, v) {
+      const p = playerOf(side); if (!p || state !== 'play' || p.st.frozen > 0) return false;
+      p.st.hidden = v; if (v) { p.aim = null; p.st.aiming = false; }
+      if (p === me) { localHide = v; clearTimeout(api._lh); api._lh = setTimeout(() => { localHide = null; }, 400); }
+      return true;
+    },
     // pour les tests
     _spawnGift(type, x = 0, y = 3) { const obj = makeGift(type); scene.add(obj); gifts.push({ type, obj, x0: x, pos: new THREE.Vector3(x, y, 0), life: 0, landed: 0 }); },
     update,

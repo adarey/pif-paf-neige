@@ -261,3 +261,42 @@ svg{width:1em;height:1em}
   .hero-card img{width:100%;height:42%;flex:none}
   .hero-info{flex:1}
 }
+
+/* jeu à deux : même écran / en ligne */
+.duo-btns{margin-top:auto;display:flex;flex-direction:column;gap:clamp(8px,1.8vh,12px)}
+.card .duo-btns .btn{margin-top:0;height:clamp(46px,9vh,56px);font-size:clamp(18px,4.2vh,21px);padding:0 14px}
+.duo-btns .btn svg{width:24px;height:24px}
+
+/* écran « en ligne » */
+#online{flex-direction:column;gap:clamp(8px,2.5vh,20px)}
+.onl-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.onl-pane{display:none;width:100%;max-width:820px;gap:clamp(12px,3vw,28px);align-items:stretch;justify-content:center}
+#online[data-step="home"] .onl-home,#online[data-step="wait"] .onl-wait,#online[data-step="join"] .onl-joinp,#online[data-step="msg"] .onl-msg{display:flex}
+.onl-choice{flex:1;min-height:clamp(130px,38vh,220px);border-radius:28px;border:4px solid #fff;background:linear-gradient(#FFB066,#FF7A26);color:#3A1A04;box-shadow:0 7px 0 #B84F10,0 14px 28px rgba(0,0,0,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;text-align:center;transition:transform .08s}
+.onl-choice.blue{background:linear-gradient(#7FB0FF,#3F7CF5);color:#0B1D45;box-shadow:0 7px 0 #2A55B8,0 14px 28px rgba(0,0,0,.25)}
+.onl-choice:active{transform:translateY(4px)}
+.onl-choice b{font-family:Fredoka,sans-serif;font-size:clamp(26px,6.5vh,38px)}
+.onl-choice span{font-size:clamp(14px,3.2vh,18px);font-weight:700;max-width:260px}
+.onl-card{background:#fff;border:4px solid #fff;border-radius:28px;box-shadow:0 7px 0 var(--blue-d);padding:clamp(12px,3vh,24px) clamp(16px,3vw,30px);display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.6vh,12px);text-align:center;min-width:min(380px,48vw)}
+.onl-card .label{margin:0}
+.code-big{font-family:Fredoka,sans-serif;font-weight:700;font-size:clamp(52px,16vh,88px);line-height:1;letter-spacing:.14em;color:var(--blue);padding-left:.14em}
+.onl-card .btn{width:100%;height:clamp(48px,10vh,58px)}
+.onl-wait-txt{margin:0;display:flex;align-items:center;gap:10px;font-weight:800;color:var(--ink);font-size:clamp(15px,3.2vh,18px)}
+.dots{display:inline-flex;gap:4px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--orange);animation:dot 1s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,100%{transform:translateY(0);opacity:.4}50%{transform:translateY(-6px);opacity:1}}
+.code-boxes{display:flex;gap:10px}
+.code-boxes i{width:clamp(48px,12vh,64px);height:clamp(58px,15vh,76px);border-radius:16px;border:3px solid #C9D6EE;background:#F5F8FE;display:flex;align-items:center;justify-content:center;font-style:normal;font-family:Fredoka,sans-serif;font-weight:700;font-size:clamp(32px,9vh,48px);color:var(--blue)}
+.code-boxes i.cur{border-color:var(--orange);box-shadow:0 0 0 3px rgba(255,122,38,.25)}
+.code-boxes.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.onl-err{margin:0;min-height:1.2em;color:#C62828;font-weight:800;font-size:clamp(13px,2.9vh,16px);max-width:340px}
+.keypad{display:grid;grid-template-columns:repeat(3,clamp(56px,15vh,76px));grid-auto-rows:clamp(48px,13vh,64px);gap:clamp(6px,1.6vh,10px);align-content:center}
+.key{border-radius:18px;border:3px solid #fff;background:rgba(35,71,154,.9);color:#fff;font-family:Fredoka,sans-serif;font-weight:700;font-size:clamp(24px,6.5vh,32px);box-shadow:0 4px 0 var(--blue-d);display:flex;align-items:center;justify-content:center;transition:transform .06s}
+.key:active{transform:translateY(3px);box-shadow:0 1px 0 var(--blue-d)}
+.key.del svg{width:30px;height:30px}
+.onl-msg-txt{margin:0;font-family:Fredoka,sans-serif;font-weight:600;font-size:clamp(20px,5vh,26px);color:var(--ink);max-width:460px}
+.onl-msg .end-btns{min-width:min(420px,60vw)}
+#online.connecting .onl-choice,#online.connecting #onl-go{opacity:.6;pointer-events:none}
+@media (max-aspect-ratio: 1/1){.onl-joinp{flex-direction:column;align-items:center}.onl-home{flex-direction:column}}
+#online.picking .onl-wait .label,#online.picking .code-big,#online.picking #onl-share,#online.picking .onl-wait .small{display:none}

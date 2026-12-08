@@ -152,6 +152,7 @@ const ICONS = {
   ice: '<svg viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 3 3-3M9 20l3-3 3 3"/></svg>',
   heart: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-9.5-9A5 5 0 0 1 12 6a5 5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z"/></svg>',
   combo: '<svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
+  empty: '<svg viewBox="0 0 24 24"><path d="M4 10h16v10H4zM3 6h18v4H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 14h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
 };
 let hintTimer = 0, lastHud = '';
 const p2id = () => (cfg.mode === 'ai' ? SNOWMAN.id : cfg.p2);
@@ -217,6 +218,10 @@ function startMatch() {
   $('#ctrl1').style.display = cfg.mode === 'guest' ? 'none' : 'flex';
   $('#ctrl2').style.display = cfg.mode === 'duo' || cfg.mode === 'guest' ? 'flex' : 'none';
   $('#btn-pause').style.display = net2 ? 'none' : '';
+  for (const w of $$('.emote-wrap')) w.classList.remove('open');
+  $('#ctrl1 .emote-wrap').style.display = cfg.mode === 'duo' ? 'none' : '';
+  $('#ctrl2 .emote-wrap').style.display = cfg.mode === 'guest' ? '' : 'none';
+  for (const b of Object.values(bubbles)) { b.t = 0; b.el.classList.remove('show'); }
   $('#hint').classList.remove('gone'); hintTimer = 6;
   $('#hint').textContent = t({ duo: 'hintDuo', online: 'hintHost', guest: 'hintGuest' }[cfg.mode] || 'hint');
   show('hud');
@@ -431,6 +436,9 @@ net.onmsg = (m) => {
       else if (m.a === 'throw' && Array.isArray(m.v)) game.remoteThrow(1, m.v[0], m.v[1]);
       else if (m.a === 'hide') game.setHidden(1, !!m.on);
       break;
+    case 'emote':
+      if (online() && onl.inMatch && EMOTES[m.k] && performance.now() - emoteIn > 800) { emoteIn = performance.now(); showEmote(mySide() < 0 ? 1 : -1, m.k); }
+      break;
     case 'emo':
       if (online() && current === 'end' && EMO[m.e] && performance.now() - emoIn > 300) { emoIn = performance.now(); flyEmo(m.e, false); }
       break;
@@ -463,6 +471,39 @@ function flyEmo(i, mine) {
   $('#emo-fly').appendChild(el);
   if (!mine) play('click');
   setTimeout(() => el.parentNode && el.parentNode.removeChild(el), 2300);
+}
+// réactions pendant la partie : 4 bulles au-dessus de la tête de son personnage
+const EMOTES = { laugh: { e: '😂', cheer: true }, cry: { e: '😭' }, angry: { e: '😡' }, gg: { e: '👍', cheer: true } };
+let emoteOut = 0, emoteIn = 0;
+const bubbles = { '-1': { el: $('#bubble-1'), t: 0 }, 1: { el: $('#bubble2'), t: 0 } };
+function showEmote(side, k) {
+  const b = bubbles[side], em = EMOTES[k]; if (!b || !em) return;
+  b.el.innerHTML = `<span class="e">${em.e}</span><span>${t('e_' + k)}</span>`;
+  b.el.classList.remove('show'); void b.el.offsetWidth; b.el.classList.add('show'); b.t = 2.2;
+  if (!online() || isHost()) game.emote(side, em.cheer);
+  play('click');
+}
+for (const w of $$('.emote-wrap')) {
+  const menu = w.querySelector('.emote-menu');
+  menu.innerHTML = Object.entries(EMOTES).map(([k, v]) => `<button class="emote-pick" data-k="${k}" aria-label="${k}">${v.e}</button>`).join('');
+  w.querySelector('.emote-btn').addEventListener('pointerdown', (e) => { e.stopPropagation(); w.classList.toggle('open'); });
+  for (const b of menu.querySelectorAll('.emote-pick')) b.addEventListener('pointerdown', (e) => {
+    e.stopPropagation(); w.classList.remove('open');
+    if (performance.now() - emoteOut < 2500) return;
+    emoteOut = performance.now();
+    showEmote(mySide(), b.dataset.k);
+    if (online()) net.send({ t: 'emote', k: b.dataset.k });
+  });
+}
+function updateBubbles(dt) {
+  for (const [side, b] of Object.entries(bubbles)) {
+    if (b.t <= 0) continue;
+    b.t -= dt;
+    const p = game.players.find((q) => q.side === +side);
+    if (b.t <= 0 || !p || current !== 'hud') { b.t = 0; b.el.classList.remove('show'); continue; }
+    const v = p.obj.position.clone(); v.y += (p.obj.userData.headY || 1.6) + 0.75; v.project(world.camera);
+    b.el.style.left = `${((v.x + 1) / 2) * innerWidth}px`; b.el.style.top = `${((1 - v.y) / 2) * innerHeight}px`;
+  }
 }
 // saisie du code
 function drawCode() {
@@ -608,6 +649,7 @@ function loop() {
   if (onl.inMatch && isHost()) { onl.snapT -= dt; if (onl.snapT <= 0) { onl.snapT = 0.05; net.send({ t: 'snap', s: game.snapshot() }); } }
   world.update(gdt, time);
   if (current === 'tuto') driveTuto();
+  updateBubbles(dt);
   if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) $('#hint').classList.add('gone'); }
   if (celebrate && (current === 'end' || camMode === 'end')) {
     confT -= dt;

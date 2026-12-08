@@ -17,6 +17,7 @@ export const LEVELS = {
   costaud: { every: [1.0, 1.6], err: 0.035, dodge: 0.75, wind: 1.4, preview: 9, gift: 0.45 },
 };
 export const GIFTS = ['triple', 'ice', 'heart'];
+const EMPTY_CHANCE = 0.35; // un cadeau sur trois environ est vide : inutile de l'attendre sans arrêt
 
 const iceMat = M('#9fd8ff', { roughness: 0.25, metalness: 0.1, emissive: '#2a7fd0', emissiveIntensity: 0.35 });
 
@@ -34,10 +35,12 @@ function makeGift(type) {
   const half = new THREE.SphereGeometry(0.75, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
   mesh(half, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, side: THREE.DoubleSide }), [0, 0, 0], chute, { scale: [1, 0.55, 1], cast: false });
   mesh(new THREE.SphereGeometry(0.76, 16, 8, 0, Math.PI * 2, 0, Math.PI / 4), new THREE.MeshStandardMaterial({ color: col[0], roughness: 0.7, side: THREE.DoubleSide }), [0, 0.005, 0], chute, { scale: [1, 0.55, 1], cast: false });
+  // ficelles : des coins du cadeau jusqu'au bord de la toile (dans le groupe du parachute pour se replier avec lui)
   const line = new THREE.LineBasicMaterial({ color: '#5b6b8c' });
-  for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) {
-    const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0.26, z), new THREE.Vector3(x * 2.3, 1.25, z * 2.3)]);
-    g.add(new THREE.Line(geo, line));
+  const rim = 0.745 / Math.SQRT2;
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(sx * 0.27, 0.26 - 1.25, sz * 0.27), new THREE.Vector3(sx * rim, 0, sz * rim)]);
+    chute.add(new THREE.Line(geo, line));
   }
   return g;
 }
@@ -192,6 +195,7 @@ export function createGame(world, events) {
   function catchGift(g, ball) {
     const p = ball.owner;
     scene.remove(g.obj); gifts.splice(gifts.indexOf(g), 1);
+    if (g.type === 'empty') { world.burst(g.pos, 14, 2.2); events.sound('splat'); events.gift(p, 'empty'); return; }
     world.confetti(g.pos, 60);
     p.stats.gifts++;
     if (g.type === 'heart') { p.st.lives = Math.min(p.tr.lives + 1, p.st.lives + 1); }
@@ -203,10 +207,11 @@ export function createGame(world, events) {
     if (state === 'play') {
       giftT -= dt;
       if (giftT <= 0 && gifts.length === 0) {
-        const type = GIFTS[Math.floor(Math.random() * GIFTS.length)];
-        const obj = makeGift(type); scene.add(obj);
+        const look = GIFTS[Math.floor(Math.random() * GIFTS.length)];
+        const type = Math.random() < EMPTY_CHANCE ? 'empty' : look;
+        const obj = makeGift(look); scene.add(obj);
         const x0 = (Math.random() * 2 - 1) * 2.6;
-        gifts.push({ id: nextId++, type, obj, x0, pos: new THREE.Vector3(x0, 6.8, 0), life: 0, landed: 0 });
+        gifts.push({ id: nextId++, type, look, obj, x0, pos: new THREE.Vector3(x0, 6.8, 0), life: 0, landed: 0 });
         giftT = GIFT_EVERY[0] + Math.random() * (GIFT_EVERY[1] - GIFT_EVERY[0]);
         events.sound('giftDrop');
       }
@@ -267,7 +272,7 @@ export function createGame(world, events) {
       s: state, ti: r1(timer), w: r1(wind), r: round, wi: wins, su: sudden ? 1 : 0, cd: r1(countdown), sk: r1(shake),
       p: players.map((p) => { const t = p.st; return [t.lives, t.ammo, t.hidden ? 1 : 0, t.aiming ? 1 : 0, r1(t.throwT), t.bonus, r1(t.frozen), t.shield, t.cheer ? 1 : 0, r1(t.hitT), p.combo, p.stats]; }),
       b: balls.map((b) => [b.id, r1(b.pos.x), r1(b.pos.y), r1(b.vel.x), r1(b.vel.y), b.r, b.ice ? 1 : 0, b.windMul]),
-      g: gifts.map((g) => [g.id, g.type, r1(g.pos.x), r1(g.pos.y), r1(g.life), r1(g.landed)]),
+      g: gifts.map((g) => [g.id, g.look || g.type, g.x0, r1(g.life)]),
     };
   }
   const gBalls = new Map(), gGifts = new Map();
@@ -290,16 +295,25 @@ export function createGame(world, events) {
     }
     for (const [id, b] of gBalls) if (!seen.has(id)) { scene.remove(b.mesh); gBalls.delete(id); }
     seen.clear();
-    for (const [id, type, x, y, life, landed] of sn.g) {
+    // cadeaux : l'invité les fait tomber lui-même (même calcul que l'hôte), l'instantané ne sert qu'à recaler
+    for (const [id, look, x0, life] of sn.g) {
       seen.add(id); let g = gGifts.get(id);
-      if (!g) { const obj = makeGift(type); scene.add(obj); g = { obj }; gGifts.set(id, g); }
-      g.obj.position.set(x, y, 0); g.obj.rotation.y = life * 0.8; g.obj.rotation.z = Math.sin(life * 1.3) * 0.12;
-      const chute = g.obj.children.find((c) => c.isGroup); if (chute) chute.scale.setScalar(landed > 0 ? Math.max(0.01, 1 - landed * 2) : 1);
+      if (!g) { const obj = makeGift(GIFTS.includes(look) ? look : 'triple'); scene.add(obj); g = { obj, x0, life }; gGifts.set(id, g); placeGift(g); }
+      g.x0 = x0;
+      if (Math.abs(g.life - life) > 0.25) g.life = life; else g.life += (life - g.life) * 0.1;
     }
     for (const [id, g] of gGifts) if (!seen.has(id)) { scene.remove(g.obj); gGifts.delete(id); }
   }
+  const GIFT_TOP = 6.8, GIFT_LOW = 0.32;
+  function placeGift(g) {
+    const fall = (GIFT_TOP - GIFT_LOW) / GIFT_FALL, l = Math.min(g.life, fall), landed = g.life - fall;
+    g.obj.position.set(g.x0 + Math.sin(l * 1.3) * 0.35 + wind * l * 0.03, Math.max(GIFT_LOW, GIFT_TOP - GIFT_FALL * g.life), 0);
+    g.obj.rotation.y = g.life * 0.8; g.obj.rotation.z = Math.sin(g.life * 1.3) * 0.12;
+    const chute = g.obj.children.find((c) => c.isGroup); if (chute) chute.scale.setScalar(landed > 0 ? Math.max(0.01, 1 - landed * 2) : 1);
+  }
   let me = null, localHide = null;
   function updateGuest(dt) {
+    for (const g of gGifts.values()) { g.life += dt; placeGift(g); }
     for (const b of gBalls.values()) { b.vel.x += wind * b.wm * dt; b.vel.y -= G * dt; b.pos.addScaledVector(b.vel, dt); b.mesh.position.copy(b.pos); b.mesh.rotation.z -= dt * 8; }
     for (const p of players) { p.st.throwT = Math.max(0, p.st.throwT - dt); p.st.hitT = Math.max(0, p.st.hitT - dt * 1.6); }
     const pts = [];
@@ -415,6 +429,7 @@ export function createGame(world, events) {
     get state() { return state; },
     get players() { return players; },
     get gifts() { return gifts; },
+    get guestGifts() { return [...gGifts.values()].map((g) => [g.life, g.obj.position.x, g.obj.position.y]); },
     quit() { clearScene(); state = 'idle'; },
     start(config) {
       clearScene(); cfg = config; round = 1; wins = [0, 0];
@@ -437,6 +452,8 @@ export function createGame(world, events) {
       throwBall(p, v);
     },
     shake(v) { shake = Math.max(shake, v); },
+    // réaction (emote) : le personnage lève les bras un instant
+    emote(side, cheer) { const p = players.find((q) => q.side === side); if (!p || !cheer || state !== 'play') return; p.st.cheer = true; clearTimeout(p._em); p._em = setTimeout(() => { if (state === 'play' || state === 'paused' || state === 'countdown') p.st.cheer = false; }, 1300); },
     aimStart(side) { const p = playerOf(side); if (!p || state !== 'play' || p.st.hidden || p.st.ammo <= 0 || p.st.frozen > 0) return false; p.aim = { vel: null }; p.st.aiming = true; return true; },
     aimMove(side, dx, dy, scale) {
       const p = playerOf(side); if (!p || !p.aim) return false;

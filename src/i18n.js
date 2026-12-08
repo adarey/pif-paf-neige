@@ -1,7 +1,7 @@
 // Textes du jeu en français et en anglais. La langue suit celle du téléphone, modifiable dans le menu.
 const T = {
   fr: {
-    yourName: 'Ton prénom', you: 'Toi',
+    yourName: 'Ton prénom', you: 'Toi', emotes: 'Réactions', e_laugh: 'Ha ha !', e_cry: 'Ouiiin !', e_angry: 'Grrr !', e_gg: 'Bien joué !', g_empty: 'Vide ! Pas de chance', help8: '<b>Attention</b> : certains cadeaux sont vides !',
     sameScreen: 'Même écran', online: 'En ligne', duoSub2: 'Sur le même écran, ou chacun sur son appareil avec un code.',
     onlineTitle: 'Jouer en ligne', onlineSub: 'Chacun sur son téléphone, sa tablette ou son ordi.', create: 'Créer une partie', createSub: 'Tu reçois un code à donner à ton ami.',
     join: 'Rejoindre', joinSub: "Tape le code de ton ami.", yourCode: 'Ton code', sendCode: 'Envoyer le code', copied: 'Code copié !',
@@ -48,7 +48,7 @@ const T = {
     lang: 'English',
   },
   en: {
-    yourName: 'Your first name', you: 'You',
+    yourName: 'Your first name', you: 'You', emotes: 'Reactions', e_laugh: 'Ha ha!', e_cry: 'Boo hoo!', e_angry: 'Grrr!', e_gg: 'Nice one!', g_empty: 'Empty! Bad luck', help8: '<b>Careful</b>: some gifts are empty!',
     sameScreen: 'Same screen', online: 'Online', duoSub2: 'On the same screen, or each on their own device with a code.',
     onlineTitle: 'Play online', onlineSub: 'Each on their own phone, tablet or computer.', create: 'Create a game', createSub: 'You get a code to give your friend.',
     join: 'Join', joinSub: "Type your friend's code.", yourCode: 'Your code', sendCode: 'Send the code', copied: 'Code copied!',
